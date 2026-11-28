@@ -187,8 +187,9 @@ Compatibility findings prevent treating this as a drop-in production driver repl
 - Production export streaming, cancellation settlement, pool budgets and `pg` telemetry instrumentation still need
   equivalent behavior before any migration.
 
-The service therefore keeps `pg`; the new APIs are exercised in the isolated benchmark harness. There is no measured
-HTTP throughput gain from the new APIs yet. Tenant architecture is unchanged.
+At the isolated-trial stage the service kept `pg`; the new APIs were exercised only in the benchmark harness. That
+trial alone did not measure an HTTP throughput gain. The service integration below follows that trial. Tenant
+architecture is unchanged.
 All 18 production-like resources were healthy; live checks as Sam, Rita at Westgate and Tom confirmed customer-list
 access and cross-location/cross-dealer 404 responses. Both npm and NuGet audits reported no known
 vulnerabilities. A `glob` 14.0.6 override removes the two moderate advisories inherited through Testcontainers' archive
@@ -220,3 +221,74 @@ bun run trace-breakdown --seconds 60                        # where requests wai
 - **Compare CPU per request, not only p95:** the tail on a shared laptop moves with whatever else runs.
 - `start:prod --load-test` keeps one request's trace in ten, as production would; the per-address limits are lifted,
   because the test comes from one address.
+
+## Native batches in the real application (28 Nov 2026)
+
+The feature branch now integrates native atomic batches into **customer detail and part detail HTTP handlers**.
+Customer detail batches scope setup and its row query; part detail batches scope setup, the stocked part and photos.
+Both still require a selected location and use the existing RLS policies. Other handlers, owner-scoped searches,
+saves, idempotency and export streaming retain their existing `pg` units of work. This is an optional service path,
+not a complete driver migration.
+
+`DATABASE_READ_DRIVER=pg` is the default and rollback switch. To exercise the integrated path:
+
+```sh
+bun run stop
+DATABASE_READ_DRIVER=native bun run start:prod --load-test
+bun run load-test --rate 600 --seconds 30 --target-p95 300
+```
+
+Restart with `DATABASE_READ_DRIVER=pg bun run start:prod --load-test` to compare or roll back. Aspire forwards this
+setting to every API replica. The total default connection budget stays at 12 business connections plus two controls
+per replica: native mode reserves two of the eight read connections for batches, leaving six for legacy reads and
+four for saves. With only one read connection configured, the factory retains the legacy path. The batch callback
+builds queries without executing them; the factory owns the whole read-only transaction.
+
+The production integration preserves microseconds with `temporal: "string"`, supplies the request's abort signal to
+all lazy native pool queries, enforces a cumulative connection wait and returns abandoned late leases unused. The
+native pool waits for cancellation settlement before reusing a connection. Database statement timeouts still apply.
+It emits a batch span and parameterized SQL spans under the HTTP trace, without logging argument values.
+
+Verified in the running production-mode stack:
+
+- Sam/Northside, Rita/Westgate and Tom/Central received identical parsed JSON values for the same customer and part
+  IDs through both driver modes. Another location/dealer's Northside customer ID returned 404.
+- All 53 browser tests passed in native mode, including the existing save, photo and export flows.
+- A captured telemetry sample contained 217 batch spans and 961 native query spans. Every native query's parent was
+  its batch in the same trace; every batch's parent was present in its HTTP request trace.
+- Real-Postgres tests cover concurrent scope reuse, deleted-row filtering, exact timestamp precision, read-only
+  enforcement, running-batch cancellation, clean reuse after cancellation/error, queued cancellation, exhausted-pool
+  backpressure and preservation of the connection budget. The shared handler-test setup enables the native path.
+
+### HTTP results and decision
+
+Both modes used the same updated handlers, four API replicas, large demo dataset, 30-second measured windows and
+10-second warm-ups through the gateway, on AC power. `pg` ran 800, 900, 900, 800/s in that order. Native ran 800 and
+900/s, then 600/s after the escalation was stopped. Browser tests ran afterward, separately from the load tests; a final pg control at 600/s ran after those tests and a stack restart. The browser suite adds small synthetic fixtures to the bulk dataset.
+The native 900/s run also overlapped diagnostic telemetry collection and is recorded as an overload observation,
+not a controlled A/B sample. "Busy" (503 backpressure) is separate from the tool's failed/error/timeout count; neither
+is a successful answer.
+
+| Mode   | Offered/s | Run     | Answered well | Busy  | Failed/timeouts | p95 ms |
+| ------ | --------- | ------- | ------------- | ----- | --------------- | ------ |
+| pg     | 800       | 1       | 24,000        | 0     | 0               | 176    |
+| pg     | 900       | 1       | 27,000        | 0     | 0               | 111    |
+| pg     | 900       | 2       | 14,636        | 1,264 | 11,100          | 10,157 |
+| pg     | 800       | 2       | 7,569         | 1,062 | 15,369          | 10,013 |
+| native | 800       | 1       | 14,865        | 1,317 | 7,818           | 10,009 |
+| native | 900       | 1       | 13,422        | 741   | 12,837          | 10,020 |
+| native | 600       | 1       | 17,430        | 570   | 0               | 1,544  |
+| pg     | 600       | control | 18,000        | 0     | 0               | 29     |
+
+**The integration works, but this HTTP experiment does not demonstrate a throughput improvement.** The native
+600/s run missed the latency target and refused requests as busy; the final pg control at that rate answered all
+18,000 requests without refusals/errors, with p95 29 ms. The native configuration therefore regressed in this mixed
+workload comparison. The laptop was using about 18.5 GB of swap, and
+both driver modes exhibited overload/recovery swings. That prevents attributing all degradation to either driver;
+it also provides no reason to enable native mode by default.
+
+In the captured native overload traces, legacy `pg-pool.connect` waits were p50 501 / p95 1,492 ms, while native
+batch spans were p50 10 / p95 40 ms. These are different request populations, not a latency speedup comparison.
+They identify remaining legacy-pool contention; the static split of the read budget may contribute and needs to be
+assessed before wider adoption. Faster batched SQL alone has not raised the mixed HTTP capacity ceiling. Keep `pg`
+as the default; native mode remains available for reproducible service-level evaluation. Tenant architecture is unchanged.

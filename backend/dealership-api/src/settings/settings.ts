@@ -35,6 +35,7 @@ export interface Environment {
   DATABASE_SAVE_CONNECTIONS?: string;
   DATABASE_LIST_WAIT?: string;
   DATABASE_SAVE_WAIT?: string;
+  DATABASE_READ_DRIVER?: string;
   /** Aspire: the dealership database, as a .NET connection string. */
   ConnectionStrings__dealership?: string;
   /** Aspire: RabbitMQ's address. */
@@ -77,6 +78,7 @@ export interface Environment {
 }
 
 export interface Settings {
+  databaseReadDriver: "pg" | "native";
   port: number;
   logLevel: string;
   /** How long a request may take: then it is answered 504 and the calls it made to other services are cancelled. */
@@ -124,9 +126,13 @@ export interface Settings {
 }
 
 export function readSettings(environment: Environment): Settings {
+  const databaseReadDriver = environment.DATABASE_READ_DRIVER ?? "pg";
+  if (databaseReadDriver !== "pg" && databaseReadDriver !== "native")
+    throw new Error("DATABASE_READ_DRIVER must be pg or native");
   return {
     port: readWholeNumber("PORT", environment.PORT, 3000),
     logLevel: environment.LOG_LEVEL ?? "info",
+    databaseReadDriver,
     requestTimeoutMs: readDuration("REQUEST_TIMEOUT", environment.REQUEST_TIMEOUT, "30s"),
     databaseStatementTimeoutMs: readDuration(
       "DATABASE_STATEMENT_TIMEOUT",

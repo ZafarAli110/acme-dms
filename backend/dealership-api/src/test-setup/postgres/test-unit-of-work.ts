@@ -1,5 +1,5 @@
 import type { IUnitOfWorkFactory } from "#persistence/unit-of-work/unit-of-work.factory.interface";
-import { createDatabasePool } from "#persistence/unit-of-work/database-pool";
+import { createDatabasePools } from "#persistence/unit-of-work/database-pool";
 import { UnitOfWorkFactory } from "#persistence/unit-of-work/unit-of-work.factory";
 import type { TestDatabase } from "./test-database";
 
@@ -9,11 +9,17 @@ export interface TestUnitOfWork extends AsyncDisposable {
 }
 
 export function createTestUnitOfWork(database: TestDatabase): TestUnitOfWork {
-  const pool = createDatabasePool(database.connectionString);
+  const pools = createDatabasePools(database.connectionString, {
+    maxConnections: 10,
+    saveConnections: 4,
+    connectionTimeoutMs: 10_000,
+    statementTimeoutMs: null,
+    nativeReadBatches: true,
+  });
   return {
-    factory: new UnitOfWorkFactory(pool),
+    factory: new UnitOfWorkFactory(pools),
     async [Symbol.asyncDispose]() {
-      await pool.end();
+      await Promise.all(Object.values(pools).map((pool) => pool.end()));
     },
   };
 }

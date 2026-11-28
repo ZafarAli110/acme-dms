@@ -17,6 +17,8 @@ async function createDatabasePoolsAsync(settings: Settings): Promise<DatabasePoo
   const url = toPostgresUrl(requireSetting(settings.dealershipDatabase, "ConnectionStrings__dealership"));
   await migrateDatabaseAsync(url, MIGRATIONS_FOLDER);
   return createDatabasePools(url, {
+    nativeReadBatches: settings.databaseReadDriver === "native",
+    listWaitMs: settings.databaseListWaitMs,
     maxConnections: settings.databaseMaxConnections,
     saveConnections: settings.databaseSaveConnections,
     connectionTimeoutMs: settings.databaseConnectionTimeoutMs,

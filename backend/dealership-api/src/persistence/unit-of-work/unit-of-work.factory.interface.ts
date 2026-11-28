@@ -1,7 +1,10 @@
 import type { UnitOfWork } from "./unit-of-work";
+import type { ReadDatabase, ReadQueries, ReadResults } from "./read-batch";
 
 /** Starts a unit of work: every use case reads and writes the database through one. */
 export interface IUnitOfWorkFactory {
+  /** Independent scoped reads, in one read-only transaction. Never for writes or owner-scoped searches. */
+  readBatchAsync<T extends ReadQueries>(build: (db: ReadDatabase) => T): Promise<ReadResults<T>>;
   /**
    * `readOnly` starts a read-only transaction: the database refuses any write in it. `asOwner` works as the
    * connection's own role even inside a request, so row-level security does not apply: only for a read that no signed-in

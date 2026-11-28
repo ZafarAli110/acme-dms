@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { Pool } from "pg";
+import { ReadBatchPool } from "./read-batch";
 
 /** How the pool behaves: from the settings (DATABASE_*), or a test's own values. */
 export interface DatabasePoolOptions {
@@ -50,6 +51,7 @@ export function createDatabasePool(
  * each, so neither waits behind the others, nor behind each other.
  */
 export interface DatabasePools {
+  batches?: ReadBatchPool;
   lists: Pool;
   saves: Pool;
   health: Pool;
@@ -57,6 +59,8 @@ export interface DatabasePools {
 }
 
 export interface DatabasePoolsOptions {
+  nativeReadBatches?: boolean;
+  listWaitMs?: number;
   /** All of lists and saves: `DATABASE_MAX_CONNECTIONS`. */
   maxConnections: number;
   /** Of those, kept for saves: `DATABASE_SAVE_CONNECTIONS`. */
@@ -74,8 +78,20 @@ export function createDatabasePools(connectionString: string, options: DatabaseP
       statementTimeoutMs: options.statementTimeoutMs,
     });
   const saveConnections = Math.min(options.saveConnections, options.maxConnections - 1);
+  const listConnections = options.maxConnections - saveConnections;
+  const batchConnections = options.nativeReadBatches && listConnections > 1 ? Math.min(2, listConnections - 1) : 0;
   return {
-    lists: pool(options.maxConnections - saveConnections),
+    ...(batchConnections
+      ? {
+          batches: new ReadBatchPool(
+            connectionString,
+            batchConnections,
+            options.listWaitMs ?? options.connectionTimeoutMs,
+            options.statementTimeoutMs,
+          ),
+        }
+      : {}),
+    lists: pool(listConnections - batchConnections),
     saves: pool(saveConnections),
     health: pool(1),
     cancels: pool(1),

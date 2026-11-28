@@ -9,7 +9,7 @@ import {
 } from "#persistence/unit-of-work/unit-of-work.factory.interface";
 import { requireLocation } from "../../../user-context/require-location";
 import { toPartResponseDto } from "../part.mapper";
-import { findPhotosAsync, findStockedPartAsync } from "../part.queries";
+import { findPhotosAsync, stockedPartQuery } from "../part.queries";
 
 /** A part as stocked at the selected location; a part the location does not stock is not found there. */
 @Injectable()
@@ -22,12 +22,12 @@ export class GetPartQueryHandler implements IGetPartQueryHandler {
 
   public async executeAsync(userContext: UserContext, partId: string): Promise<PartResponseDto> {
     requireLocation(userContext);
-    await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
-    const stocked = await findStockedPartAsync(work.db, partId);
+    const [[stocked], photos] = await this._unitOfWorkFactory.readBatchAsync(
+      (db) => [stockedPartQuery(db, partId), findPhotosAsync(db, partId)] as const,
+    );
     if (!stocked) {
       throw new NotFoundException(localized("errors.partNotStocked", { partId }));
     }
-    const photos = await findPhotosAsync(work.db, partId);
     return toPartResponseDto(stocked.part, stocked.inventory, stocked.bin, photos);
   }
 }

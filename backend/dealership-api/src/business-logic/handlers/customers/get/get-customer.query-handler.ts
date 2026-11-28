@@ -23,11 +23,15 @@ export class GetCustomerQueryHandler implements IGetCustomerQueryHandler {
 
   public async executeAsync(userContext: UserContext, customerId: string): Promise<CustomerResponseDto> {
     requireLocation(userContext);
-    await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
-    const [customer] = await work.db
-      .select()
-      .from(customers)
-      .where(and(eq(customers.id, customerId)));
+    const [[customer]] = await this._unitOfWorkFactory.readBatchAsync(
+      (db) =>
+        [
+          db
+            .select()
+            .from(customers)
+            .where(and(eq(customers.id, customerId))),
+        ] as const,
+    );
     if (!customer) {
       throw new NotFoundException(localized("errors.customerNotFound", { customerId }));
     }

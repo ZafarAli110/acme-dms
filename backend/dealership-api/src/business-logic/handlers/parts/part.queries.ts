@@ -5,6 +5,7 @@ import { partPhotos, type PartPhoto } from "#persistence/schema/part-photos";
 import { parts, type Part } from "#persistence/schema/parts";
 import { notDeleted } from "#persistence/schema/soft-delete/not-deleted";
 import type { Database } from "#persistence/unit-of-work/unit-of-work";
+import type { ReadDatabase } from "#persistence/unit-of-work/read-batch";
 import type { ListQueryDto } from "#dto/paging/list-query.dto";
 import { estimateRowsAsync } from "../../list-query/estimate";
 import { escapeLike } from "../../list-query/like-pattern";
@@ -232,12 +233,17 @@ export async function findStockedPartsByIdsAsync(db: Database, ids: string[]): P
 
 /** The part as the request's location stocks it, or null when it is not stocked there (or deleted). */
 export async function findStockedPartAsync(db: Database, partId: string): Promise<StockedPart | null> {
-  const [stocked] = await stockedParts(db, eq(partInventories.partId, partId));
+  const [stocked] = await stockedPartQuery(db, partId);
   return stocked ?? null;
 }
 
+/** The detail row query, also used alongside photos in an atomic read batch. */
+export function stockedPartQuery(db: ReadDatabase, partId: string) {
+  return stockedParts(db, eq(partInventories.partId, partId));
+}
+
 /** The part's photos, oldest first. */
-export function findPhotosAsync(db: Database, partId: string): Promise<PartPhoto[]> {
+export function findPhotosAsync(db: ReadDatabase, partId: string) {
   return db.select().from(partPhotos).where(eq(partPhotos.partId, partId)).orderBy(asc(partPhotos.createdAt));
 }
 
@@ -260,7 +266,7 @@ export async function findThumbnailsAsync(db: Database, partIds: string[]): Prom
   return thumbnails;
 }
 
-function stockedParts(db: Database, where: SQL | undefined) {
+function stockedParts(db: ReadDatabase, where: SQL | undefined) {
   return db
     .select({ part: parts, inventory: partInventories, bin: bins })
     .from(partInventories)

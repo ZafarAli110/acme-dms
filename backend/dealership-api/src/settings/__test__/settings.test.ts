@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readSettings, requireSetting } from "../settings";
 
 describe("readSettings", () => {
+  it("validates the rollback switch for scoped read batches", () => {
+    expect(readSettings({ DATABASE_READ_DRIVER: "pg" }).databaseReadDriver).toBe("pg");
+    expect(() => readSettings({ DATABASE_READ_DRIVER: "other" })).toThrow(/DATABASE_READ_DRIVER/);
+  });
   it("serves Swagger outside production only", () => {
     expect(readSettings({}).serveSwagger).toBe(true);
     expect(
@@ -13,6 +17,7 @@ describe("readSettings", () => {
   it("uses the defaults when nothing is set, and null for what only Aspire or a deployment provides", () => {
     expect(readSettings({})).toEqual({
       port: 3000,
+      databaseReadDriver: "pg",
       logLevel: "info",
       requestTimeoutMs: 30_000,
       serveSwagger: true,

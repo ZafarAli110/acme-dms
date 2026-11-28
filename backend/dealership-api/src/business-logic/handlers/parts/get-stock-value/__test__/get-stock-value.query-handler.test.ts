@@ -107,6 +107,7 @@ describe("GetStockValueQueryHandler", () => {
     let sums = 0;
     const factory: IUnitOfWorkFactory = {
       ...database.unitOfWorkFactory,
+      readBatchAsync: (build) => database.unitOfWorkFactory.readBatchAsync(build),
       beginAsync: (options) => {
         sums += 1;
         return database.unitOfWorkFactory.beginAsync(options);
@@ -136,6 +137,7 @@ describe("GetStockValueQueryHandler", () => {
     const signals: (AbortSignal | null)[] = [];
     const factory: IUnitOfWorkFactory = {
       ...database.unitOfWorkFactory,
+      readBatchAsync: (build) => database.unitOfWorkFactory.readBatchAsync(build),
       beginAsync: (options) => {
         signals.push(currentRequest()?.signal ?? null);
         return database.unitOfWorkFactory.beginAsync(options);
@@ -168,6 +170,7 @@ describe("GetStockValueQueryHandler", () => {
     let fail = true;
     const factory: IUnitOfWorkFactory = {
       ...database.unitOfWorkFactory,
+      readBatchAsync: (build) => database.unitOfWorkFactory.readBatchAsync(build),
       beginAsync: (options) =>
         fail ? Promise.reject(new Error("down")) : database.unitOfWorkFactory.beginAsync(options),
       beginHealthCheckAsync: () => database.unitOfWorkFactory.beginHealthCheckAsync(),

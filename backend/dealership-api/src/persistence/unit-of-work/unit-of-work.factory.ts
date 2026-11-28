@@ -12,6 +12,7 @@ import { IdempotencyClaimLostError } from "./idempotency-claim-lost.error";
 import type { DatabasePools } from "./database-pool";
 import { UnitOfWork } from "./unit-of-work";
 import type { IUnitOfWorkFactory } from "./unit-of-work.factory.interface";
+import type { ReadDatabase, ReadQueries, ReadResults } from "./read-batch";
 
 /** The database role a request works as: row-level security policies apply to it (the `row_level_security` migration). */
 export const REQUEST_ROLE = "dealership_api_user";
@@ -53,6 +54,16 @@ export class UnitOfWorkFactory implements IUnitOfWorkFactory {
   public constructor(pools: DatabasePools | Pool, waits: ConnectionWaits | null = null) {
     this._pools = "lists" in pools ? pools : { lists: pools, saves: pools, health: pools, cancels: pools };
     this._waits = "lists" in pools ? waits : null;
+  }
+
+  public async readBatchAsync<T extends ReadQueries>(build: (db: ReadDatabase) => T): Promise<ReadResults<T>> {
+    if (this._pools.batches && isInRequest() && !currentRequest()?.saves) {
+      return this._pools.batches.readAsync(build);
+    }
+    await using work = await this.beginAsync({ readOnly: true });
+    const results: unknown[] = [];
+    for (const query of build(work.db)) results.push(await query);
+    return results as ReadResults<T>;
   }
 
   public async beginAsync(

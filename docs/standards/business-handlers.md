@@ -49,6 +49,14 @@ await work.commitAsync();
 - **.NET:** the `DbContext` is the unit of work.
 - Calls to another service never happen inside the transaction (`standards/file-uploads.md`).
 
+Independent scoped reads can use `unitOfWorkFactory.readBatchAsync(db => [query1, query2] as const)` instead of
+holding a unit of work open. The factory owns one read-only transaction, applies RLS scope before the queries, and
+releases the connection after all results or an error. Customer and part detail handlers show this pattern. The
+callback builds queries; it does not await them. Validate `requireLocation(userContext)` first, as for other reads.
+Keep dependent reads, owner-scoped searches, saves, idempotency markers and export cursors in `beginAsync()` units of
+work. A batch is a complete transaction and cannot be inserted into another unit of work. Never use `parallel` or
+non-atomic `pipeline` for a business save.
+
 ## Expected failures
 
 | Stack  | Throw                                          | Becomes                                     |

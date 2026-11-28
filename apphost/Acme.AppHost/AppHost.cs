@@ -101,6 +101,7 @@ const int DealershipApiPort = 5301;
 // The web server's port in start:prod (ACME-130): fixed, as it is not behind Aspire's proxy there.
 const int WebPort = 5100;
 var dealershipApi = builder.AddExecutable("dealership-api", "bun", "../../backend/dealership-api", "run", productionLike ? "serve" : "dev")
+    .WithEnvironment("DATABASE_READ_DRIVER", builder.Configuration["DATABASE_READ_DRIVER"] ?? "pg")
     .WithEnvironment("EXPORT_LINK_KEY", exportLinkKey)
     .WithHttpEndpoint(port: productionLike ? DealershipApiPort : null, env: "PORT", isProxied: !productionLike)
     .WithHttpHealthCheck("/v1/system/health")
@@ -122,6 +123,7 @@ var dealershipApi = builder.AddExecutable("dealership-api", "bun", "../../backen
 var instances = int.TryParse(builder.Configuration["DEALERSHIP_API_INSTANCES"], out var wanted) ? Math.Max(1, wanted) : 1;
 var dealershipApiReplicas = Enumerable.Range(2, instances - 1)
     .Select(number => builder.AddExecutable($"dealership-api-{number}", "bun", "../../backend/dealership-api", productionLike ? ["run", "start"] : ["run", "dev", "replica"])
+        .WithEnvironment("DATABASE_READ_DRIVER", builder.Configuration["DATABASE_READ_DRIVER"] ?? "pg")
         .WithEnvironment("EXPORT_LINK_KEY", exportLinkKey)
         .WithHttpEndpoint(port: productionLike ? DealershipApiPort + number - 1 : null, env: "PORT", isProxied: !productionLike)
         .WithHttpHealthCheck("/v1/system/health")

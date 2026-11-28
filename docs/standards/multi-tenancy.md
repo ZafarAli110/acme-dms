@@ -76,6 +76,11 @@ location is refused (the `row_level_security` migration). This is the rule, not 
   itself, the seeder, key rotation) it filters nothing; `IgnoreQueryFilters([IdentityDbContext.DealerFilter])` is a
   finding outside those.
 
+The factory's `readBatchAsync` applies the same scope in a complete read-only transaction. Its native connections
+start as `dealership_api_user`; the first batch statement sets the dealer, location and user locally. Commit or
+rollback clears those settings. An unscoped request gets empty settings and sees no business rows. This path never
+accepts `asOwner`; owner-scoped searches and exports retain their existing units of work.
+
 ## Location: explicit, and only for location-scoped data
 
 Some data belongs to the whole dealer and some to one location. A location-scoped table has a `location_id` column and a
