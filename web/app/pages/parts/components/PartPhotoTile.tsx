@@ -29,10 +29,19 @@ export function PartPhotoTile({ index, saved, disabled, onMakeDefault, onRemove 
   return (
     <Paper
       variant="outlined"
-      sx={{ p: 1, borderColor: photo.isDefault ? "primary.main" : "divider", borderWidth: photo.isDefault ? 2 : 1 }}
+      sx={{
+        p: 1,
+        minWidth: 0,
+        display: "flex",
+        flexDirection: "column",
+        borderColor: photo.isDefault ? "primary.main" : "divider",
+        borderWidth: photo.isDefault ? 2 : 1,
+      }}
       data-testid="photo-tile"
     >
-      <Box sx={{ aspectRatio: "1", mb: 1, overflow: "hidden", borderRadius: 1, bgcolor: "action.hover" }}>
+      <Box
+        sx={{ aspectRatio: "1", flexShrink: 0, mb: 1, overflow: "hidden", borderRadius: 1, bgcolor: "action.hover" }}
+      >
         {photo.file ? (
           <NewPhotoPreview file={photo.file} />
         ) : photo.documentId && status === "ready" ? (
@@ -42,15 +51,35 @@ export function PartPhotoTile({ index, saved, disabled, onMakeDefault, onRemove 
       <Typography variant="caption" noWrap title={photo.fileName} sx={{ display: "block" }}>
         {photo.fileName}
       </Typography>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.5 }}>
-        <Chip
-          size="small"
-          color={STATUS_COLOUR[status]}
-          label={t(`edit.photoStatus.${status}`)}
-          title={saved?.failureReason ?? undefined}
-          sx={{ maxWidth: "100%", flexShrink: 1 }}
-        />
-        <Box sx={{ flexGrow: 1 }} />
+      <Chip
+        size="small"
+        color={STATUS_COLOUR[status]}
+        label={t(`edit.photoStatus.${status}`)}
+        title={saved?.failureReason ?? undefined}
+        sx={{
+          maxWidth: "100%",
+          height: "auto",
+          alignSelf: "flex-start",
+          mt: 0.5,
+          "& .MuiChip-label": { whiteSpace: "normal", overflowWrap: "anywhere", py: 0.5 },
+        }}
+      />
+      {status === "failed" && saved?.failureReason && (
+        <Typography
+          variant="caption"
+          color="error"
+          sx={{ display: "block", mt: 0.5, overflowWrap: "anywhere" }}
+          data-testid="photo-failure"
+        >
+          {saved.failureReason}
+        </Typography>
+      )}
+      {fileError && (
+        <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5, overflowWrap: "anywhere" }}>
+          {fileError}
+        </Typography>
+      )}
+      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "flex-end", gap: 0.5, mt: "auto", pt: 1 }}>
         <Tooltip title={photo.isDefault ? t("edit.isDefault") : t("edit.makeDefault")}>
           <span>
             <IconButton
@@ -73,16 +102,6 @@ export function PartPhotoTile({ index, saved, disabled, onMakeDefault, onRemove 
           </Tooltip>
         )}
       </Stack>
-      {status === "failed" && saved?.failureReason && (
-        <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5 }} data-testid="photo-failure">
-          {saved.failureReason}
-        </Typography>
-      )}
-      {fileError && (
-        <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5 }}>
-          {fileError}
-        </Typography>
-      )}
     </Paper>
   );
 }
