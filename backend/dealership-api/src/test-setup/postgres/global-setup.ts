@@ -7,7 +7,7 @@ import { migrateDatabaseAsync } from "#persistence/migrations/migrate-database";
 /** The database every test database is cloned from: migrated once per run. */
 export const TEMPLATE_DATABASE = "template_dealership";
 
-const POSTGRES_IMAGE = "postgres:18.3";
+const POSTGRES_IMAGE = "postgres:19.0";
 const MIGRATIONS_FOLDER = resolve(import.meta.dirname, "../../persistence/migrations/drizzle");
 
 declare module "vitest" {

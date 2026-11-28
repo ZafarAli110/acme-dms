@@ -4,7 +4,16 @@
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": ["default", "!{projectRoot}/**/*.test.ts", "!{projectRoot}/**/*.spec.ts"],
-    "sharedGlobals": ["{workspaceRoot}/tsconfig.base.json", "{workspaceRoot}/.oxlintrc.json"]
+    "sharedGlobals": [
+      "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/.oxlintrc.json",
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/.nvmrc",
+      "{workspaceRoot}/global.json",
+      "{workspaceRoot}/Directory.Build.props",
+      "{workspaceRoot}/Directory.Packages.props",
+      "{workspaceRoot}/dotnet-tools.json"
+    ]
   },
   "targetDefaults": {
     "build": { "dependsOn": ["^build"], "inputs": ["production", "^production"], "cache": true },
