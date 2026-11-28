@@ -26,6 +26,7 @@
     "lint": "oxlint -c .oxlintrc.json src && oxlint scripts",
     "format": "bun fmt --check src scripts",
     "test": "vitest run",
+    "benchmark:drizzle": "bun scripts/benchmark-drizzle.ts",
     "generate:clients": "bun scripts/generate-rest-clients.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun scripts/migrate.ts",

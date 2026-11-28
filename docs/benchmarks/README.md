@@ -128,6 +128,67 @@ every connection. See [Drizzle's batch API](https://orm.drizzle.team/docs/batch-
 
 Validation of the refreshed dependencies: all 23 fast-gate tasks passed without cached results, the script/hook tests
 passed (37 tests), all 53 browser tests passed on the final Bun 1.4.5 stack, and frozen-lockfile installation succeeded.
+
+## Mains-power baseline and Drizzle rc6 trial (28 Nov 2026)
+
+With AC power connected and low-power mode disabled, the refreshed stack was measured again before trying the new
+Drizzle driver. Same laptop, bulk data, four API replicas, direct gateway entry, 10-second warm-up and 30-second
+measurement windows. These runs use the production `pg` driver, not the experimental batch path.
+
+| Offered requests/s | Run | Requests | Failed | p95 ms | p99 ms |
+| ------------------ | --- | -------- | ------ | ------ | ------ |
+| 800                | 1   | 24,000   | 0      | 51     | 184    |
+| 800                | 2   | 24,000   | 0      | 35     | 96     |
+| 900                | 1   | 27,000   | 0      | 378    | 765    |
+| 900                | 2   | 27,000   | 0      | 114    | 331    |
+| 1,000              | 1   | 30,000   | 14     | 548    | 831    |
+| 1,000              | 2   | 30,000   | 4      | 271    | 427    |
+
+900/s did not consistently meet the 300 ms p95 target, and 1,000/s produced failures. This does not establish a reliable
+capacity increase above 800/s. It also cannot isolate the dependency refresh from power and thermal differences.
+An additional 800/s repeat overlapped verification startup (p95 324 ms); it is excluded from this table. The second
+listed 800/s run was repeated after verification finished, with no concurrent checks.
+
+The reproducible SQL experiment is `bun run --cwd backend/dealership-api benchmark:drizzle`. Start the local Aspire
+stack first, with the standard demo credentials and bulk seed. It bundles the real schema with Bun and runs under
+Node 26.13.0, matching the service runtime. Do not run an HTTP load test at the same time. It reads existing dealership
+data; write/rollback/cursor checks use a uniquely named scratch database that is dropped in `finally`.
+
+Each timed group reads 25 customers and five inventory/part rows under Northside's RLS scope. Four workers use four
+connections for every driver; each sample contains 20,000 groups. The second round reverses driver order. This is a
+comparison of two independent SQL reads plus transaction/scope setup, **not an HTTP request or an implemented handler
+optimization**. The real API's query mix, cancellation, serialization, gateway and telemetry costs are absent.
+
+| Driver / execution     | Groups/s, rounds 1 / 2 | p95 ms, rounds 1 / 2 | Client CPU ms/group, rounds 1 / 2 |
+| ---------------------- | ---------------------- | -------------------- | --------------------------------- |
+| `pg`, sequential       | 2,288 / 2,308          | 2.41 / 2.34          | 0.166 / 0.156                     |
+| Native, sequential     | 2,166 / 2,193          | 2.63 / 2.44          | 0.162 / 0.154                     |
+| Native, scoped `batch` | 4,465 / 4,436          | 1.38 / 1.38          | 0.120 / 0.118                     |
+
+Batching delivered about **1.9 times the SQL groups/s**; switching drivers while keeping sequential reads did not
+improve throughput. The batch reports one wire round trip, with scope setup and both reads in its own transaction.
+This is evidence to pursue suitable independent read groups, not evidence of doubled API capacity.
+
+The trial verifies schema decoding against `pg`, concurrent reuse across three dealer/location scopes, cross-scope
+customer lookup isolation, unscoped fail-closed reads, raw-query timeout followed by connection reuse, atomic rollback
+for a failed batch, partial commits for `pipeline`, multiple backends for `parallel`, and cursor fetching.
+
+Compatibility findings prevent treating this as a drop-in production driver replacement:
+
+- Set `temporal: "string"`: default native timestamp decoding truncates PostgreSQL microseconds before Acme's custom
+  Temporal mapper sees them. The explicit setting preserves exact values in this trial.
+- The native prepared-query path rejects the existing combined `BEGIN; SELECT set_config(...)` bootstrap. The trial
+  pipelines two separate calls for its sequential comparison.
+- Pool-owned `batch` manages its own transaction; it cannot simply be called inside Acme's existing checked-out unit
+  of work. Its options do not expose the request's abort signal. The raw-query timeout check does not establish
+  request-cancellation parity for batches.
+- `parallel` uses multiple connections without a shared transaction or inherited request scope. `pipeline` can commit
+  successful writes around a failed statement; it cannot replace an atomic business unit of work.
+- Production export streaming, cancellation settlement, pool budgets and `pg` telemetry instrumentation still need
+  equivalent behavior before any migration.
+
+The service therefore keeps `pg`; the new APIs are exercised in the isolated benchmark harness. There is no measured
+HTTP throughput gain from the new APIs yet. Tenant architecture is unchanged.
 All 18 production-like resources were healthy; live checks as Sam, Rita at Westgate and Tom confirmed customer-list
 access and cross-location/cross-dealer 404 responses. Both npm and NuGet audits reported no known
 vulnerabilities. A `glob` 14.0.6 override removes the two moderate advisories inherited through Testcontainers' archive
