@@ -39,7 +39,10 @@ export async function signInAsync(page: Page, email = MARIA): Promise<void> {
 }
 
 /** Creates a throwaway part at maria's first location, in one of its bins, through the API (the web app's proxy). */
-export async function createPartAsync(request: APIRequestContext): Promise<{ id: string; partNumber: string }> {
+export async function createPartAsync(
+  request: APIRequestContext,
+  partNumber = throwawayPartNumber(),
+): Promise<{ id: string; partNumber: string }> {
   const tokens = await request.post("/api/identity/v1/tokens", { data: { email: MARIA, password: DEMO_PASSWORD } });
   const { accessToken } = (await tokens.json()) as { accessToken: string };
   const headers = { authorization: `Bearer ${accessToken}` };
@@ -50,7 +53,6 @@ export async function createPartAsync(request: APIRequestContext): Promise<{ id:
   const bins = (await (await request.get("/api/dealership/v1/bins", { headers: atLocation })).json()) as {
     id: string;
   }[];
-  const partNumber = throwawayPartNumber();
   const created = await request.post("/api/dealership/v1/parts", {
     headers: atLocation,
     data: {
