@@ -138,3 +138,8 @@ export function setTenantPlacementVersion(version: string): void {
   const scope = currentDataScope();
   if (scope) scope.placementVersion = version;
 }
+
+/** Runs background jobs without inheriting a completed HTTP request. */
+export function runOutsideRequest<T>(run: () => T): T {
+  return storage.exit(run);
+}

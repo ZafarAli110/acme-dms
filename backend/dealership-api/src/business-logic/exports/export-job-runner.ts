@@ -1,3 +1,5 @@
+import { currentDataScope, runOutsideRequest } from "#request-scope/data-scope";
+import { runForDatabaseAsync, runForTenantAsync } from "#request-scope/tenant-execution";
 import { localized } from "#i18n/messages";
 import { createWriteStream } from "node:fs";
 import { mkdir, rm, stat } from "node:fs/promises";
@@ -102,7 +104,7 @@ export class ExportJobRunner implements IExportJobs, OnModuleInit, OnModuleDestr
     if (idempotencyKey !== null && !IDEMPOTENCY_KEY.test(idempotencyKey)) {
       throw new UnprocessableEntityException(localized("exports.idempotencyKeyFormat"));
     }
-    const keyId = idempotencyKey === null ? null : `${userContext.userId}:${idempotencyKey}`;
+    const keyId = idempotencyKey === null ? null : `${userContext.dealerId}:${userContext.userId}:${idempotencyKey}`;
     const existing = keyId === null ? null : (this._jobsByIdempotencyKey.get(keyId) ?? null);
     if (existing) {
       if (existing.source.fingerprint !== source.fingerprint || existing.locationId !== locationId) {
@@ -110,7 +112,13 @@ export class ExportJobRunner implements IExportJobs, OnModuleInit, OnModuleDestr
       }
       return toExportJobResponseDto(existing);
     }
-    const job = new ExportJob(userContext.userId, locationId, source);
+    const job = new ExportJob(
+      userContext.userId,
+      locationId,
+      source,
+      userContext.dealerId,
+      currentDataScope()?.placementVersion?.split(":")[0] ?? null,
+    );
     this._jobs.set(job.id, job);
     if (keyId !== null) {
       this._jobsByIdempotencyKey.set(keyId, job);
@@ -171,7 +179,7 @@ export class ExportJobRunner implements IExportJobs, OnModuleInit, OnModuleDestr
   /** Someone else's export is "not found", not "forbidden": its existence is not theirs to know. */
   private ownJob(userContext: UserContext, jobId: string): ExportJob {
     const job = this._jobs.get(jobId);
-    if (!job || job.ownerId !== userContext.userId) {
+    if (!job || job.ownerId !== userContext.userId || job.dealerId !== userContext.dealerId) {
       throw new NotFoundException(localized("exports.notFound"));
     }
     return job;
@@ -182,7 +190,11 @@ export class ExportJobRunner implements IExportJobs, OnModuleInit, OnModuleDestr
       const job = this._queue.shift()!;
       this._running++;
       this.updateQueuePositions();
-      void this.runAsync(job).finally(() => {
+      void runOutsideRequest(() => {
+        const run = (): Promise<void> =>
+          job.dealerId === null ? this.runAsync(job) : runForTenantAsync(job.dealerId, () => this.runAsync(job));
+        return job.databaseProfile === null ? run() : runForDatabaseAsync(job.databaseProfile, run);
+      }).finally(() => {
         this._running--;
         this.startNext();
       });
