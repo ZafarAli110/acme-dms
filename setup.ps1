@@ -1,4 +1,4 @@
-# Acme DMS setup for Windows: Git, Node.js 26 (through fnm), Bun, the .NET 10 SDK, Docker Desktop and the Aspire CLI.
+# Acme DMS setup for Windows: Git, Node.js 26 (through fnm), Bun, the .NET 11 SDK, Docker Desktop and the Aspire CLI.
 # Anything already installed is skipped, so it is safe to run again.
 #
 # Run PowerShell as administrator (right-click PowerShell > Run as administrator), go to this folder, then:
@@ -149,10 +149,10 @@ if (Have "bun") { Note "already installed: bun $(bun --version)" } else {
   Add-ToPath "$env:USERPROFILE\.bun\bin"
 }
 
-# -- 4. .NET 10 SDK --------------------------------------------------------------------------------------------------
-Say ".NET 10 SDK"
+# -- 4. .NET 11 SDK --------------------------------------------------------------------------------------------------
+Say ".NET 11 SDK"
 $sdks = if (Have "dotnet") { (dotnet --list-sdks) -join "`n" } else { "" }
-if ($sdks -match "(?m)^10\.") { Note "already installed: .NET SDK $((dotnet --list-sdks | Select-String '^10\.' | Select-Object -Last 1).ToString().Split(' ')[0])" } else { Install-WithWinget "Microsoft.DotNet.SDK.10" }
+if ($sdks -match "(?m)^11\.") { Note "already installed: .NET SDK $((dotnet --list-sdks | Select-String '^11\.' | Select-Object -Last 1).ToString().Split(' ')[0])" } else { Install-WithWinget "Microsoft.DotNet.SDK.11" }
 
 # -- 5. Docker Desktop (needs WSL 2) ---------------------------------------------------------------------------------
 Say "Docker Desktop"
