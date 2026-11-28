@@ -9,6 +9,10 @@ export class UnitOfWorkFactory implements IUnitOfWorkFactory {
     this._pool = pool;
   }
 
+  public async beginHealthCheckAsync(): Promise<UnitOfWork> {
+    return this.beginAsync({ readOnly: true });
+  }
+
   public async beginAsync(options: { readOnly: boolean } = { readOnly: false }): Promise<UnitOfWork> {
     const client = await this._pool.connect();
     try {

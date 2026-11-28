@@ -100,6 +100,7 @@ public sealed class IdentitySeeder
                 Id = demoUser.Id,
                 DealerId = demoUser.DealerId,
                 Email = demoUser.Email,
+                LoginName = demoUser.Email,
                 DisplayName = demoUser.DisplayName,
                 DefaultLocationId = demoUser.DefaultLocationId,
             };

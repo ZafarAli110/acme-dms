@@ -12,5 +12,7 @@
     "maria": "Maria · Northwind Motors · Service manager, Northside, Riverside and Westgate",
     "tom": "Tom · City Motors · Service manager, Central"
   },
-  "invalidCredentials": "The email or password is not right."
+  "invalidCredentials": "The login name or password is not right.",
+  "loginName": "Login name",
+  "loginNameHint": "Usually your email address. Use the login name provided with your account."
 }

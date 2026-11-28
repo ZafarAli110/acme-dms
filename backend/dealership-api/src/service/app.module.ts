@@ -1,3 +1,5 @@
+import { TenantPlacementGuard } from "./guards/tenant-placement.guard";
+import { DataScopeMiddleware } from "./middleware/data-scope.middleware";
 import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { I18nModule, I18nValidationPipe } from "@nestjs/i18n";
@@ -69,6 +71,7 @@ import { PhotoSweeper } from "#business-logic/photos/photo-sweeper";
     // Guards run in this order: who is calling, then what they may do.
     { provide: APP_GUARD, useClass: AuthenticationGuard },
     { provide: APP_GUARD, useClass: AuthorizationGuard },
+    { provide: APP_GUARD, useClass: TenantPlacementGuard },
     { provide: APP_INTERCEPTOR, useClass: TraceRouteInterceptor },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     // Request DTOs are validated (class-validator); unknown properties are rejected.
@@ -82,6 +85,8 @@ import { PhotoSweeper } from "#business-logic/photos/photo-sweeper";
 export class AppModule implements NestModule {
   public configure(consumer: MiddlewareConsumer): void {
     // Cancellation last: everything after it, the guards, the controller and its calls, runs inside the request's signal.
-    consumer.apply(CorrelationIdMiddleware, CacheControlMiddleware, RequestCancellationMiddleware).forRoutes("*");
+    consumer
+      .apply(DataScopeMiddleware, CorrelationIdMiddleware, CacheControlMiddleware, RequestCancellationMiddleware)
+      .forRoutes("*");
   }
 }
