@@ -2,8 +2,10 @@
 
 Acme DMS is one deployment that serves **many dealers**. A dealer is a client of ours: a dealer group, such as
 Northwind Motors or City Motors, with its **locations** (rooftops: Northwind has Northside, Riverside and Westgate;
-City Motors has Central). Every dealer's data lives in the **same databases**, side by side, so every business row
-says whose it is.
+City Motors has Central). Existing dealers share the `shared` dealership database profile. The identity-owned tenant catalog can place a dealer
+group on a dedicated configured profile. Identity, gateway sessions and document storage remain service-owned shared
+databases. Every business row still says whose it is; dedicated placement does not remove RLS or location checks.
+See `docs/tenant-placement.md` for configuration, leases and cutover requirements.
 
 Two levels of separation, both enforced by the database (dealership-api) or by an EF Core filter (the .NET services):
 
@@ -124,3 +126,6 @@ Rules:
 3. Never cache dealership data under a key that does not include the dealer, and location-scoped data under a key that
    does not include the location.
 4. A list endpoint for location-scoped data returns 400 when no location is selected.
+5. The placement guard runs before authenticated handlers, including cached reads. `TtlCache` namespaces keys with
+   the validated profile and revision in addition to the handler's dealer/location key; another cache must do the same.
+   Never serve a cached value as a way around a suspended, moving or missing placement.

@@ -1,8 +1,9 @@
 # Architecture
 
 Acme DMS is a dealership management system. One deployment serves many clients, each a **dealer** (dealer group),
-with its **locations** (physical sites, "rooftops"). Every dealer's data shares the same databases, marked with
-`dealer_id`; `standards/multi-tenancy.md` explains what that means for data. People hold a **role per location**; roles grant **permissions**.
+with its **locations** (physical sites, "rooftops"). Dealership data is routed through an identity-owned placement catalog to a configured shared or dedicated database
+profile; existing dealers remain on `shared`. Identity, sessions and documents stay shared. Rows retain `dealer_id`;
+`tenant-placement.md` explains routing and controlled cutovers, and `standards/multi-tenancy.md` explains what that means for data. People hold a **role per location**; roles grant **permissions**.
 
 ## Services
 

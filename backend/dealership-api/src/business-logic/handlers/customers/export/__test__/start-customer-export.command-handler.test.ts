@@ -56,7 +56,12 @@ describe("StartCustomerExportCommandHandler", () => {
     const link = new URL(job.downloadPath!, "http://service/");
     // As the public download route runs it: inside a request that has no scope (no token).
     const file = await runWithDataScope(() =>
-      queue.fileForLinkAsync(job.id, link.searchParams.get("expires")!, link.searchParams.get("signature")!),
+      queue.fileForLinkAsync(
+        job.id,
+        link.searchParams.get("expires")!,
+        link.searchParams.get("signature")!,
+        link.searchParams.get("tenant")!,
+      ),
     );
     return readXlsxAsync(file.path);
   };

@@ -3,6 +3,7 @@ import type { Messages } from "./en";
 /** The messages in French: the same keys and placeholders as English (`en.ts`), checked by type and by a test. */
 export const fr: Messages = {
   errors: {
+    tenantPlacementUnavailable: "Ce concessionnaire est temporairement indisponible. Réessayez dans un instant.",
     accessTokenRequired: "Un jeton d'accès (bearer) est requis.",
     accessTokenInvalid: "Le jeton d'accès n'est pas valide ou a expiré.",
     notAtLocation: "Vous ne travaillez pas sur le site {locationId}.",

@@ -5,6 +5,7 @@
  */
 export const en = {
   errors: {
+    tenantPlacementUnavailable: "This dealership is temporarily unavailable. Try again shortly.",
     accessTokenRequired: "A bearer access token is required.",
     accessTokenInvalid: "The access token is invalid or has expired.",
     notAtLocation: "You do not work at location {locationId}.",

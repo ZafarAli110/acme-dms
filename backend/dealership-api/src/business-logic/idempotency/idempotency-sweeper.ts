@@ -1,4 +1,6 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
+import { DATABASE_FLEET, type DatabaseFleet, visitDatabasesAsync } from "#persistence/tenancy/database-fleet";
+import { Optional } from "@nestjs/common";
+import { Injectable, Inject, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import { IdempotencyRecords } from "./idempotency-records";
 
 const SWEEP_MS = 10 * 60_000;
@@ -14,7 +16,10 @@ export class IdempotencySweeper implements OnApplicationBootstrap, OnApplication
   private readonly _records: IdempotencyRecords;
   private _timer: NodeJS.Timeout | null = null;
 
-  public constructor(records: IdempotencyRecords) {
+  public constructor(
+    records: IdempotencyRecords,
+    @Optional() @Inject(DATABASE_FLEET) private readonly _fleet?: DatabaseFleet,
+  ) {
     this._records = records;
   }
 
@@ -32,6 +37,11 @@ export class IdempotencySweeper implements OnApplicationBootstrap, OnApplication
 
   /** One sweep, a batch at a time until none are left. Never rejects: a failed sweep is logged and tried next time. */
   public async sweepAsync(): Promise<void> {
+    const results = await visitDatabasesAsync(this._fleet, () => this.sweepOnDatabaseAsync());
+    void results;
+  }
+
+  private async sweepOnDatabaseAsync(): Promise<void> {
     try {
       let deleted = 0;
       let batch: number;

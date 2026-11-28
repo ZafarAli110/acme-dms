@@ -36,6 +36,9 @@ export interface Environment {
   DATABASE_LIST_WAIT?: string;
   DATABASE_SAVE_WAIT?: string;
   DATABASE_READ_DRIVER?: string;
+  TENANT_CATALOG_KEY?: string;
+  /** Additional profile-id to connection-string mappings, JSON; deployment secrets, never client input. */
+  TENANT_DATABASE_PROFILES?: string;
   /** Aspire: the dealership database, as a .NET connection string. */
   ConnectionStrings__dealership?: string;
   /** Aspire: RabbitMQ's address. */
@@ -78,6 +81,8 @@ export interface Environment {
 }
 
 export interface Settings {
+  tenantCatalogKey: string | null;
+  tenantDatabaseProfiles: Readonly<Record<string, string>>;
   databaseReadDriver: "pg" | "pg-split" | "native";
   port: number;
   logLevel: string;
@@ -130,6 +135,8 @@ export function readSettings(environment: Environment): Settings {
   if (databaseReadDriver !== "pg" && databaseReadDriver !== "native" && databaseReadDriver !== "pg-split")
     throw new Error("DATABASE_READ_DRIVER must be pg, pg-split or native");
   return {
+    tenantCatalogKey: environment.TENANT_CATALOG_KEY ?? null,
+    tenantDatabaseProfiles: readDatabaseProfiles(environment.TENANT_DATABASE_PROFILES),
     port: readWholeNumber("PORT", environment.PORT, 3000),
     logLevel: environment.LOG_LEVEL ?? "info",
     databaseReadDriver,
@@ -234,3 +241,24 @@ function readDuration(variable: keyof Environment, value: string | undefined, fa
  */
 // oxlint-disable-next-line node/no-process-env -- the one place that reads the environment
 export const settings: Settings = readSettings(process.env);
+
+function readDatabaseProfiles(value: string | undefined): Readonly<Record<string, string>> {
+  if (value === undefined) return {};
+  let profiles: unknown;
+  try {
+    profiles = JSON.parse(value);
+  } catch {
+    throw new Error("TENANT_DATABASE_PROFILES must be a valid JSON object; profile values are secrets.");
+  }
+  if (typeof profiles !== "object" || profiles === null || Array.isArray(profiles))
+    throw new Error("TENANT_DATABASE_PROFILES must be a JSON object.");
+  const entries = Object.entries(profiles);
+  if (
+    entries.length > 10_000 ||
+    entries.some(
+      ([id, url]) => id === "shared" || !/^[a-z][a-z0-9-]{0,63}$/.test(id) || typeof url !== "string" || !url,
+    )
+  )
+    throw new Error("TENANT_DATABASE_PROFILES accepts up to 10000 named profiles other than shared.");
+  return Object.freeze(Object.fromEntries(entries)) as Readonly<Record<string, string>>;
+}

@@ -85,6 +85,7 @@ app.UseServiceDefaults();
 app.UseRateLimiter();
 app.UseAcmeAuthorization();
 app.MapControllers();
+Acme.Identity.Service.Tenancy.TenantCatalog.MapTenantCatalog(app);
 
 // Development only: `bun run reset` puts every demo user back on the locations DemoData lists, undoing what a manager
 // changed on the Locations page. It has no token to send, so the endpoint takes none; it doesn't exist outside

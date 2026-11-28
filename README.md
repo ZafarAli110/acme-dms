@@ -13,6 +13,7 @@ architecture and real conventions.
 - [The business](#the-business)
 - [What it does](#what-it-does)
 - [Architecture](#architecture)
+- [Tenant placement and login](#tenant-placement-and-login)
 - [Setup](#setup)
 - [Run it](#run-it)
 - [Look around a running system](#look-around-a-running-system)
@@ -141,8 +142,8 @@ Anthropic's own guidance says how to spend less, and keeps it current:
 ## The business
 
 **Acme** sells this DMS to dealer groups. Each **dealer** is a client with one or more **locations**: physical
-dealership sites, often called "rooftops" in the motor trade. One deployment of Acme DMS serves every dealer from the
-same databases, and every row says which dealer it belongs to. Within a dealer, some data is shared by all its
+dealership sites, often called "rooftops" in the motor trade. One deployment of Acme DMS serves these separate companies. Existing dealers share a dealership database profile;
+the placement catalog also supports configured dedicated databases. Every row still says which dealer it belongs to. Within a dealer, some data is shared by all its
 locations (the part master records) and some belongs to one location (each part's inventory and bin, customers,
 vehicles, appointments, documents).
 
@@ -230,6 +231,32 @@ acme-dms/
   web/                    React single-page app (Vite)
   scripts/                helper scripts (see "Look around a running system")
 ```
+
+## Tenant placement and login
+
+A dealer group is one company and one tenant; its rooftops are locations within that company. Each user account
+belongs to one dealer company. There is no cross-company dealership chooser or switcher. Login uses shared identity:
+email is currently globally unique, identity authenticates the account, and its signed token fixes `dealer_id`.
+The browser carries a session cookie; the gateway forwards the server-held token. A client cannot select a dealer
+with a request header, query parameter or body. `x-location-id` selects only a location granted by that token.
+
+If separate companies need accounts with the same email address, company identity must be established before login
+(for example by company URL or code), with company-scoped email uniqueness. That is a separate login-contract change;
+this release preserves the existing company-bound account model.
+
+Identity owns the placement catalog, and dealership APIs/workers resolve profile references against server-controlled
+configuration. Existing Northwind and City data remains on `shared`; dedicated placement does not remove dealer or
+location filters. Identity, sessions and documents remain shared under their existing service ownership. Authenticated
+requests validate placement before handlers and caches, and cached business values include the placement revision.
+
+Aspire supplies a private catalog service key automatically. Deployments set matching `TenantCatalog__ServiceKey`
+(identity) and `TENANT_CATALOG_KEY` (dealership APIs/workers). `TENANT_DATABASE_PROFILES` optionally supplies named
+connection strings through deployment secrets. Active pool sets share a bounded connection budget; they are not
+allocated once per dealer. Dedicated databases are provisioned/migrated explicitly and activated with a fenced cutover.
+
+See [configuration and cutover](docs/tenant-placement.md), [verification](docs/evidence/tenant-placement.md), and
+[recorded performance runs](docs/benchmarks/tenant-placement-comparison.json). These laptop measurements demonstrate
+successful operation at the offered rate, not an exact p95 guarantee or a throughput increase.
 
 ## Setup
 
@@ -523,11 +550,14 @@ echoed in every response and attached to every log line.
 
 Development needs none of this. Anywhere else, set:
 
-| Setting                          | Service        | What it is                                                                                                                                                        |
-| -------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataProtection__KeysPath`       | identity-api   | a folder outside its database, shared by every instance (in production, a key vault), for the keys that encrypt its signing keys. It refuses to start without one |
-| `ForwardedHeaders__KnownProxies` | gateway-api    | the addresses of the load balancers in front of it, so the sign-in limit counts each person, not the balancer                                                     |
-| `EXPORT_LINK_KEY`                | dealership-api | the key that signs export download links (lab 09-export-final and `final`); required unless `NODE_ENV` is unset, `development` or `test`                          |
+| Setting                          | Service                           | What it is                                                                                                                                                        |
+| -------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TenantCatalog__ServiceKey`      | identity-api                      | private service credential (32+ characters) for the internal placement catalog                                                                                    |
+| `TENANT_CATALOG_KEY`             | dealership APIs and export worker | same credential; a user bearer token does not grant catalog access                                                                                                |
+| `TENANT_DATABASE_PROFILES`       | dealership APIs and export worker | optional JSON mapping of profile IDs to secret connection strings; shared uses `ConnectionStrings__dealership`                                                    |
+| `DataProtection__KeysPath`       | identity-api                      | a folder outside its database, shared by every instance (in production, a key vault), for the keys that encrypt its signing keys. It refuses to start without one |
+| `ForwardedHeaders__KnownProxies` | gateway-api                       | the addresses of the load balancers in front of it, so the sign-in limit counts each person, not the balancer                                                     |
+| `EXPORT_LINK_KEY`                | dealership-api                    | the key that signs export download links (lab 09-export-final and `final`); required unless `NODE_ENV` is unset, `development` or `test`                          |
 
 Every service applies its own migrations as it starts. Only Development gets the demo dealers, users and data.
 If identity-api ever cannot open the signing key in use (its Data Protection keys were lost), `docs/ARCHITECTURE.md`,

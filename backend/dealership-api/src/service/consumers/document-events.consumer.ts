@@ -1,3 +1,4 @@
+import { runForTenantAsync } from "#request-scope/tenant-execution";
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { type ChannelModel, type ConfirmChannel, type ConsumeMessage, connect } from "amqplib";
@@ -206,10 +207,14 @@ export class DocumentEventsConsumer
       const envelope = JSON.parse(message.content.toString("utf8")) as MessageEnvelopeDto<unknown>;
       switch (envelope.type) {
         case DOCUMENT_PROCESSED:
-          await this._markPartPhotoReady.executeAsync(envelope as MessageEnvelopeDto<DocumentProcessedMessageDto>);
+          await runForTenantAsync((envelope.data as DocumentProcessedMessageDto).dealerId, () =>
+            this._markPartPhotoReady.executeAsync(envelope as MessageEnvelopeDto<DocumentProcessedMessageDto>),
+          );
           break;
         case DOCUMENT_FAILED:
-          await this._markPartPhotoFailed.executeAsync(envelope as MessageEnvelopeDto<DocumentFailedMessageDto>);
+          await runForTenantAsync((envelope.data as DocumentFailedMessageDto).dealerId, () =>
+            this._markPartPhotoFailed.executeAsync(envelope as MessageEnvelopeDto<DocumentFailedMessageDto>),
+          );
           break;
         default:
           throw new UnhandledMessageError(`Unknown message type '${envelope.type}'.`);

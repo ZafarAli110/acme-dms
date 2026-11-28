@@ -32,6 +32,7 @@ if (builder.Configuration["ACME_PRODUCTION_LIKE"] == "1")
         .WithArgs("-c", "effective_cache_size=5GB")
         .WithArgs("-c", "work_mem=16MB");
 }
+var tenantCatalogKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 var identityDb = postgres.AddDatabase("identity");
 var dealershipDb = postgres.AddDatabase("dealership");
 var documentsDb = postgres.AddDatabase("documents");
@@ -63,6 +64,7 @@ IResourceBuilder<T> IdentityApi<T>(IResourceBuilder<T> service)
 {
     service
         .WithHttpHealthCheck("/v1/system/health")
+        .WithEnvironment("TenantCatalog__ServiceKey", tenantCatalogKey)
         .WithReference(identityDb)
         .WaitFor(identityDb);
     if (loadTest)
@@ -102,6 +104,8 @@ const int DealershipApiPort = 5301;
 const int WebPort = 5100;
 var dealershipApi = builder.AddExecutable("dealership-api", "bun", "../../backend/dealership-api", "run", productionLike ? "serve" : "dev")
     .WithEnvironment("DATABASE_READ_DRIVER", builder.Configuration["DATABASE_READ_DRIVER"] ?? "pg")
+    .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
+    .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
     .WithEnvironment("EXPORT_LINK_KEY", exportLinkKey)
     .WithHttpEndpoint(port: productionLike ? DealershipApiPort : null, env: "PORT", isProxied: !productionLike)
     .WithHttpHealthCheck("/v1/system/health")
@@ -124,7 +128,9 @@ var instances = int.TryParse(builder.Configuration["DEALERSHIP_API_INSTANCES"], 
 var dealershipApiReplicas = Enumerable.Range(2, instances - 1)
     .Select(number => builder.AddExecutable($"dealership-api-{number}", "bun", "../../backend/dealership-api", productionLike ? ["run", "start"] : ["run", "dev", "replica"])
         .WithEnvironment("DATABASE_READ_DRIVER", builder.Configuration["DATABASE_READ_DRIVER"] ?? "pg")
-        .WithEnvironment("EXPORT_LINK_KEY", exportLinkKey)
+        .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
+    .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
+    .WithEnvironment("EXPORT_LINK_KEY", exportLinkKey)
         .WithHttpEndpoint(port: productionLike ? DealershipApiPort + number - 1 : null, env: "PORT", isProxied: !productionLike)
         .WithHttpHealthCheck("/v1/system/health")
         .WithOtlpExporter()
@@ -141,6 +147,9 @@ var dealershipApiReplicas = Enumerable.Range(2, instances - 1)
 // the API serves it.
 builder.AddExecutable("export-worker", "bun", "../../backend/dealership-api", "run", productionLike ? "start:worker" : "worker")
     .WithOtlpExporter()
+    .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
+    .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
+    .WithReference(identityApi)
     .WithReference(dealershipDb)
     .WaitFor(dealershipApi);
 

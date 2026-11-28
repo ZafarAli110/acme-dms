@@ -1,3 +1,6 @@
+import { runForTenantAsync } from "#request-scope/tenant-execution";
+import { DATABASE_FLEET, type DatabaseFleet, visitDatabasesAsync } from "#persistence/tenancy/database-fleet";
+import { Optional } from "@nestjs/common";
 import { runWithOwnConnectionWait } from "#request-scope/data-scope";
 import { localized } from "#i18n/messages";
 import { rm, stat } from "node:fs/promises";
@@ -82,6 +85,7 @@ export class ExportQueue implements IExportJobs, OnApplicationBootstrap, OnAppli
     @Inject(UNIT_OF_WORK_FACTORY) unitOfWorkFactory: IUnitOfWorkFactory,
     @Inject(CLOCK) clock: IClock,
     @Inject(SETTINGS) settings: Settings,
+    @Optional() @Inject(DATABASE_FLEET) private readonly _fleet?: DatabaseFleet,
   ) {
     this._unitOfWorkFactory = unitOfWorkFactory;
     this._clock = clock;
@@ -101,6 +105,11 @@ export class ExportQueue implements IExportJobs, OnApplicationBootstrap, OnAppli
 
   /** Fails the exports still queued after UNCLAIMED_AFTER_MINUTES; returns how many. */
   public async failUnclaimedAsync(): Promise<number> {
+    const results = await visitDatabasesAsync(this._fleet, () => this.failUnclaimedOnDatabaseAsync());
+    return results.reduce((sum, count) => sum + count, 0);
+  }
+
+  private async failUnclaimedOnDatabaseAsync(): Promise<number> {
     const now = this._clock.now();
     await using work = await this._unitOfWorkFactory.beginAsync();
     const failed = await work.db
@@ -271,15 +280,25 @@ export class ExportQueue implements IExportJobs, OnApplicationBootstrap, OnAppli
     await work.commitAsync();
   }
 
-  public async fileForLinkAsync(jobId: string, expires: string, signature: string): Promise<ExportFile> {
+  public async fileForLinkAsync(jobId: string, expires: string, signature: string, dealerId = ""): Promise<ExportFile> {
     const now = this._clock.now();
-    if (!isValidDownloadLink(this._settings.exportLinkKey, jobId, expires, signature, now.epochMilliseconds)) {
+    if (
+      !isValidDownloadLink(this._settings.exportLinkKey, jobId, expires, signature, now.epochMilliseconds, dealerId)
+    ) {
       throw new ForbiddenException(localized("exports.linkInvalid"));
     }
+    return runForTenantAsync(dealerId, () => this.fileForTenantAsync(jobId, dealerId));
+  }
+
+  private async fileForTenantAsync(jobId: string, dealerId: string): Promise<ExportFile> {
+    const now = this._clock.now();
     // The signed link is the permission (it was handed only to the owner), so the row is read by its id alone. The
     // download has no token, so no scope: it reads as the owner role, the one read in a request that does.
     await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true, asOwner: true });
-    const [job] = await work.db.select().from(exportJobs).where(eq(exportJobs.id, jobId));
+    const [job] = await work.db
+      .select()
+      .from(exportJobs)
+      .where(and(eq(exportJobs.id, jobId), eq(exportJobs.dealerId, dealerId)));
     if (!job) {
       throw new ForbiddenException(localized("exports.linkInvalid"));
     }

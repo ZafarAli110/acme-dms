@@ -22,7 +22,7 @@ export interface IExportJobs {
   /** Cancels a queued or running export; for a finished one, deletes the file now. */
   cancelAsync(userContext: UserContext, jobId: string): Promise<void>;
   /** The file, when the link's signature and time are good; no user context: the link is the permission. */
-  fileForLinkAsync(jobId: string, expires: string, signature: string): Promise<ExportFile>;
+  fileForLinkAsync(jobId: string, expires: string, signature: string, dealerId?: string): Promise<ExportFile>;
 }
 
 export const EXPORT_JOBS = Symbol("IExportJobs");

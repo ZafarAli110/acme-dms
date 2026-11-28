@@ -1,47 +1,120 @@
+import { TENANT_ACCESS, type ITenantAccess } from "#request-scope/tenant-access.interface";
+import { placementUnavailable } from "./tenancy/tenant-catalog";
 import { resolve } from "node:path";
 import { Module } from "@nestjs/common";
 import { migrateDatabaseAsync } from "./migrations/migrate-database";
 import { toPostgresUrl } from "./unit-of-work/connection-string";
-import { createDatabasePools, type DatabasePools } from "./unit-of-work/database-pool";
+import { createDatabasePools } from "./unit-of-work/database-pool";
 import { UNIT_OF_WORK_FACTORY } from "./unit-of-work/unit-of-work.factory.interface";
 import { UnitOfWorkFactory } from "./unit-of-work/unit-of-work.factory";
 import { requireSetting, SETTINGS, type Settings } from "#settings/settings";
+import { createTenantCatalog } from "./tenancy/tenant-catalog";
+import { DATABASE_FLEET, DatabaseFleet } from "./tenancy/database-fleet";
+import { DatabaseRegistry } from "./tenancy/database-registry";
+import { TenantUnitOfWorkFactory } from "./tenancy/tenant-unit-of-work.factory";
 
-const DATABASE_POOLS = Symbol("DatabasePools");
-
-/** The SQL migrations, copied next to the bundle by scripts/build.ts. */
+const ROUTING = Symbol("TenantDatabaseRouting");
 const MIGRATIONS_FOLDER = resolve(import.meta.dirname, "migrations");
 
-/** Brings the database up to date (a development convenience: in production a release step would), then opens the pools. */
-async function createDatabasePoolsAsync(settings: Settings): Promise<DatabasePools> {
-  const url = toPostgresUrl(requireSetting(settings.dealershipDatabase, "ConnectionStrings__dealership"));
-  await migrateDatabaseAsync(url, MIGRATIONS_FOLDER);
-  return createDatabasePools(url, {
-    compareReadBatches: settings.databaseReadDriver === "pg-split",
-    nativeReadBatches: settings.databaseReadDriver === "native",
-    listWaitMs: settings.databaseListWaitMs,
-    maxConnections: settings.databaseMaxConnections,
-    saveConnections: settings.databaseSaveConnections,
-    connectionTimeoutMs: settings.databaseConnectionTimeoutMs,
-    statementTimeoutMs: settings.databaseStatementTimeoutMs,
-  });
-}
+/** Finite configured profiles, sharing one process-wide connection budget (including control connections). */
+export class TenantDatabaseRouting {
+  public readonly tenantAccess: ITenantAccess;
+  public readonly factory: TenantUnitOfWorkFactory;
+  public readonly fleet: DatabaseFleet;
+  private readonly _registry: DatabaseRegistry;
 
-/** The dealership database: the pools, and the unit of work factory every handler reads and writes through. */
-@Module({
-  providers: [
-    { provide: DATABASE_POOLS, useFactory: createDatabasePoolsAsync, inject: [SETTINGS] },
-    {
-      provide: UNIT_OF_WORK_FACTORY,
-      useFactory: (pools: DatabasePools, settings: Settings) =>
-        new UnitOfWorkFactory(pools, {
+  public constructor(settings: Settings) {
+    const profiles: Readonly<Record<string, string>> = {
+      shared: requireSetting(settings.dealershipDatabase, "ConnectionStrings__dealership"),
+      ...settings.tenantDatabaseProfiles,
+    };
+    // Every active profile needs at least two business and two control connections. Shared stays resident.
+    const count = Math.min(Object.keys(profiles).length, 3, Math.floor((settings.databaseMaxConnections + 2) / 4));
+    const businessConnections = Math.floor((settings.databaseMaxConnections + 2) / count) - 2;
+    if (businessConnections < 2)
+      throw new Error("Database profiles exceed the configured aggregate connection budget.");
+    const catalog = createTenantCatalog(
+      requireSetting(settings.identityApiUrl, "services__identity-api__http__0"),
+      requireSetting(settings.tenantCatalogKey, "TENANT_CATALOG_KEY"),
+    );
+    const configured = new Set(Object.keys(profiles));
+    this.tenantAccess = {
+      resolveAsync: async (dealerId) => {
+        const placement = await catalog.resolveAsync(dealerId);
+        if (!configured.has(placement.profileId)) throw placementUnavailable();
+        return { profileId: placement.profileId, revision: placement.revision };
+      },
+    };
+    this._registry = new DatabaseRegistry(new Set(Object.keys(profiles)), count, (profileId) => {
+      const connectionString = profiles[profileId]!;
+      const pools = createDatabasePools(toPostgresUrl(connectionString), {
+        compareReadBatches: settings.databaseReadDriver === "pg-split",
+        nativeReadBatches: settings.databaseReadDriver === "native",
+        listWaitMs: settings.databaseListWaitMs,
+        maxConnections: businessConnections,
+        saveConnections:
+          count === 1
+            ? settings.databaseSaveConnections
+            : Math.min(settings.databaseSaveConnections, Math.max(1, Math.floor(businessConnections / 3))),
+        connectionTimeoutMs: settings.databaseConnectionTimeoutMs,
+        statementTimeoutMs: settings.databaseStatementTimeoutMs,
+      });
+      return {
+        factory: new UnitOfWorkFactory(pools, {
           listMs: settings.databaseListWaitMs,
           saveMs: settings.databaseSaveWaitMs,
           backgroundMs: settings.databaseConnectionTimeoutMs,
         }),
-      inject: [DATABASE_POOLS, SETTINGS],
+        closeAsync: async () => {
+          await pools.batches?.end();
+          await Promise.all(
+            [
+              pools.lists,
+              pools.saves,
+              pools.health,
+              pools.cancels,
+              ...(pools.comparisonReads ? [pools.comparisonReads] : []),
+            ].map((pool) => pool.end()),
+          );
+        },
+      };
+    });
+    this.factory = new TenantUnitOfWorkFactory(catalog, this._registry, {
+      listMs: settings.databaseListWaitMs,
+      saveMs: settings.databaseSaveWaitMs,
+      backgroundMs: settings.databaseConnectionTimeoutMs,
+    });
+    this.fleet = new DatabaseFleet(Object.keys(profiles), catalog);
+  }
+
+  public async onApplicationShutdown(): Promise<void> {
+    await this._registry.closeAsync();
+  }
+}
+
+async function createRoutingAsync(settings: Settings): Promise<TenantDatabaseRouting> {
+  // Development convenience for the existing shared database only. Dedicated databases are provisioned/migrated explicitly.
+  await migrateDatabaseAsync(
+    toPostgresUrl(requireSetting(settings.dealershipDatabase, "ConnectionStrings__dealership")),
+    MIGRATIONS_FOLDER,
+  );
+  const routing = new TenantDatabaseRouting(settings);
+  // Reserve shared before any other profile; health checks never need to evict an active customer's pool.
+  await using _health = await routing.factory.beginHealthCheckAsync();
+  return routing;
+}
+
+@Module({
+  providers: [
+    { provide: ROUTING, useFactory: createRoutingAsync, inject: [SETTINGS] },
+    { provide: TENANT_ACCESS, useFactory: (routing: TenantDatabaseRouting) => routing.tenantAccess, inject: [ROUTING] },
+    {
+      provide: UNIT_OF_WORK_FACTORY,
+      useFactory: (routing: TenantDatabaseRouting) => routing.factory,
+      inject: [ROUTING],
     },
+    { provide: DATABASE_FLEET, useFactory: (routing: TenantDatabaseRouting) => routing.fleet, inject: [ROUTING] },
   ],
-  exports: [UNIT_OF_WORK_FACTORY],
+  exports: [UNIT_OF_WORK_FACTORY, DATABASE_FLEET, TENANT_ACCESS],
 })
 export class PersistenceModule {}

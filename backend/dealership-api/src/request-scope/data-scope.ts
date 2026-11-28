@@ -3,6 +3,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 /** Whose data a request may touch: what Postgres row-level security filters every query by. */
 export interface DataScope {
   dealerId: string;
+  /** Catalog-validated version, used to namespace business caches across placement changes. */
+  placementVersion?: string;
   /** The location selected for the request; null when none is (location-scoped tables then return nothing). */
   locationId: string | null;
   userId: string;
@@ -129,4 +131,10 @@ export function isInRequest(): boolean {
 /** The current request's scope, or null: no request, a public endpoint, or before the guard ran. */
 export function currentDataScope(): DataScope | null {
   return storage.getStore()?.scope ?? null;
+}
+
+/** Set only after the placement guard has validated the authenticated tenant. */
+export function setTenantPlacementVersion(version: string): void {
+  const scope = currentDataScope();
+  if (scope) scope.placementVersion = version;
 }

@@ -368,3 +368,19 @@ six general read connections are held, dedicated-pool exhaustion and late-lease 
 seed repeatability, cursor-signature normalization and classification of native acquisition as pool wait.
 
 Final validation: all 23 fast-gate tasks passed, all 40 script/hook tests passed, and the root script typecheck and lint passed.
+
+## Tenant placement routing (2026-11-29)
+
+[Recorded runs](tenant-placement-comparison.json): local production mode, four pg API replicas, 12 business plus two
+control connections per replica, 50 people, seed 1179602, 30-second warm-up and 30-second measurement at 600 requests/s.
+All five runs completed 18,000 requests successfully (90,000 total), with no busy or failed responses.
+
+The final implementation, including HTTP cache fencing, measured p50 9 ms / p95 27 ms / p99 70 ms. Baseline p95 varied
+from 25 to 400 ms. Intermediate feature builds measured 120 and 29 ms; those runs preceded the cache-fencing audit.
+Browser fixtures changed between pairs: fingerprints match baseline-1/feature-1 and, separately,
+feature-2/baseline-2/feature-final. The JSON records each measured window and the final runtime source fingerprint.
+
+This establishes successful operation at the offered rate. It establishes neither a throughput ceiling nor a latency
+improvement. The first feature run had checkout-wait spikes; sampled catalog requests were at most 3 ms and sampled
+request-to-first-pool-span p95 was 1 ms. The cause of the tail spikes was not established. Dedicated-database and native
+driver capacity are outside this comparison; two-database behavior is covered by the correctness suites.

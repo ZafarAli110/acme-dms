@@ -1,3 +1,4 @@
+import { TenantPlacementGuard } from "./guards/tenant-placement.guard";
 import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { ValibotValidationPipe } from "./validation/valibot-pipe";
@@ -78,6 +79,7 @@ import { IdempotencySweeper } from "#business-logic/idempotency/idempotency-swee
     // Guards run in this order: who is calling, then what they may do.
     { provide: APP_GUARD, useClass: AuthenticationGuard },
     { provide: APP_GUARD, useClass: AuthorizationGuard },
+    { provide: APP_GUARD, useClass: TenantPlacementGuard },
     { provide: APP_INTERCEPTOR, useClass: TraceRouteInterceptor },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     // Requests are validated against the Valibot schema of each parameter (`@Body({ schema })`), and unknown

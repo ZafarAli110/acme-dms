@@ -1,3 +1,4 @@
+import { currentDataScope } from "#request-scope/data-scope";
 import type { IClock } from "#business-logic-abstractions/time/clock.interface";
 
 interface Entry<Value> {
@@ -39,6 +40,8 @@ export class TtlCache<Value> {
   }
 
   public getAsync(key: string, readAsync: () => Promise<Value>): Promise<Value> {
+    // A placement change must not reuse a value read from the previous database/revision.
+    key = JSON.stringify([currentDataScope()?.placementVersion ?? null, key]);
     const now = this._clock.now().epochMilliseconds;
     const kept = this._entries.get(key);
     if (kept && kept.expiresAt > now) {

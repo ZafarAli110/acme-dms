@@ -2,6 +2,26 @@ import { describe, expect, it } from "vitest";
 import { readSettings, requireSetting } from "../settings";
 
 describe("readSettings", () => {
+  it("validates profile references and never repeats secret JSON in configuration errors", () => {
+    expect(readSettings({ TENANT_DATABASE_PROFILES: '{"city":"postgres://private"}' }).tenantDatabaseProfiles).toEqual({
+      city: "postgres://private",
+    });
+    for (const value of [
+      '{"shared":"override"}',
+      '{"bad/profile":"private"}',
+      '{"city":42}',
+      "[]",
+      "{secret-password",
+    ]) {
+      try {
+        readSettings({ TENANT_DATABASE_PROFILES: value });
+        throw new Error("Expected invalid configuration");
+      } catch (error) {
+        expect((error as Error).message).toContain("TENANT_DATABASE_PROFILES");
+        expect((error as Error).message).not.toContain("secret-password");
+      }
+    }
+  });
   it("validates the rollback switch for scoped read batches", () => {
     expect(readSettings({ DATABASE_READ_DRIVER: "pg" }).databaseReadDriver).toBe("pg");
     expect(readSettings({ DATABASE_READ_DRIVER: "pg-split" }).databaseReadDriver).toBe("pg-split");
@@ -17,6 +37,8 @@ describe("readSettings", () => {
 
   it("uses the defaults when nothing is set, and null for what only Aspire or a deployment provides", () => {
     expect(readSettings({})).toEqual({
+      tenantCatalogKey: null,
+      tenantDatabaseProfiles: {},
       port: 3000,
       databaseReadDriver: "pg",
       logLevel: "info",

@@ -29,6 +29,7 @@ export class UnitOfWork implements AsyncDisposable {
   private readonly _afterCommit: () => void;
   private readonly _beforeCommit: (client: PoolClient) => Promise<void>;
   private _committed = false;
+  private readonly _afterDispose: (() => void)[] = [];
 
   /**
    * `beforeRelease` runs when the unit of work ends, before its connection goes back to the pool: the factory stops
@@ -70,7 +71,20 @@ export class UnitOfWork implements AsyncDisposable {
     this._afterCommit();
   }
 
+  /** Registry leases outlive checkout, transaction, rollback and cancellation cleanup. */
+  public afterDispose(release: () => void): void {
+    this._afterDispose.push(release);
+  }
+
   public async [Symbol.asyncDispose](): Promise<void> {
+    try {
+      await this.disposeAsync();
+    } finally {
+      for (const release of this._afterDispose.splice(0)) release();
+    }
+  }
+
+  private async disposeAsync(): Promise<void> {
     await this._beforeRelease();
     if (this._committed) {
       this._client.release();

@@ -19,6 +19,9 @@ test.describe("parts", () => {
   test("a sort by a column goes into the URL and orders the rows", async ({ page }) => {
     await page.goto("/parts");
     await page.getByRole("columnheader", { name: "On hand" }).click();
+    // Sorting is controlled by navigation; wait for the first direction before asking for the next.
+    await expect(page).toHaveURL(/sort=onHand&direction=asc/);
+    await expect(page.getByRole("columnheader", { name: "On hand" })).toHaveAttribute("aria-sort", "ascending");
     await page.getByRole("columnheader", { name: "On hand" }).click();
 
     await expect(page).toHaveURL(/sort=onHand&direction=desc/);

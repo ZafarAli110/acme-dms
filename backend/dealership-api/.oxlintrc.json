@@ -447,7 +447,8 @@
         "src/service/__test__/translated-messages.test.ts",
         "src/service/__test__/valibot-validation.test.ts",
         "src/service/__test__/sign-out-cache.test.ts",
-        "src/service/__test__/record-version.test.ts"
+        "src/service/__test__/record-version.test.ts",
+        "src/service/guards/__test__/tenant-placement.guard.test.ts"
       ],
       "rules": {
         "no-restricted-imports": [
