@@ -124,7 +124,7 @@ internal sealed partial class SigningKeyProvider : ISigningKeyProvider, IDisposa
         using var scope = _scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({KeysLock})", cancellationToken);
+        await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({KeysLock})", cancellationToken);
 
         var keys = await dbContext.SigningKeys.OrderBy(k => k.ActivatesAt).ToListAsync(cancellationToken);
         foreach (var unprotected in keys.Where(k => k.ProtectedPrivateKey is null && k.PrivateKeyPkcs8 is not null))
