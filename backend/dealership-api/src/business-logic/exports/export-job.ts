@@ -16,6 +16,8 @@ const PROGRESS_INTERVAL_MS = 250;
 export class ExportJob {
   public readonly id = randomUUID();
   public readonly ownerId: string;
+  public readonly dealerId: string | null;
+  public readonly databaseProfile: string | null;
   public readonly locationId: string;
   public readonly source: ExportSource;
   public readonly abort = new AbortController();
@@ -34,8 +36,16 @@ export class ExportJob {
   private _finishedAt: number | null = null;
   private _error: string | null = null;
 
-  public constructor(ownerId: string, locationId: string, source: ExportSource) {
+  public constructor(
+    ownerId: string,
+    locationId: string,
+    source: ExportSource,
+    dealerId: string | null = null,
+    databaseProfile: string | null = null,
+  ) {
     this.ownerId = ownerId;
+    this.dealerId = dealerId;
+    this.databaseProfile = databaseProfile;
     this.locationId = locationId;
     this.source = source;
   }

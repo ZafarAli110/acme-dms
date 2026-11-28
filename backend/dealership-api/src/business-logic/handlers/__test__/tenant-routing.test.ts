@@ -1,3 +1,12 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { lastValueFrom } from "rxjs";
+import { ExportJobRunner } from "../../exports/export-job-runner";
+import { StartCustomerExportCommandHandler } from "../customers/export/start-customer-export.command-handler";
+import { fixedClock } from "#test-setup/time/fixed-clock";
+import { readSettings } from "#settings/settings";
+import type { IUnitOfWorkFactory } from "#persistence/unit-of-work/unit-of-work.factory.interface";
 import { describe, expect, it } from "vitest";
 import { TenantCatalog } from "#persistence/tenancy/tenant-catalog";
 import { TenantUnitOfWorkFactory } from "#persistence/tenancy/tenant-unit-of-work.factory";
@@ -64,5 +73,58 @@ describe("tenant placement on the workshop database model", () => {
         return router().beginAsync();
       }),
     ).rejects.toThrow("temporarily unavailable");
+  });
+  it("retains each queued export's database after the previous company's request ends", async () => {
+    await shared.seed.addCustomerAsync({ locationId: NORTHSIDE, surname: "Queue shared" });
+    await dedicated.seed.addCustomerAsync({ locationId: CENTRAL, surname: "Queue dedicated" });
+    const routed = router();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let first = true;
+    const factory: IUnitOfWorkFactory = {
+      beginHealthCheckAsync: () => routed.beginHealthCheckAsync(),
+      beginAsync: async (options) => {
+        if (first) {
+          first = false;
+          await held;
+        }
+        return routed.beginAsync(options);
+      },
+    };
+    const directory = await mkdtemp(join(tmpdir(), "acme-tenant-export-"));
+    const runner = new ExportJobRunner(factory, fixedClock(), {
+      ...readSettings({}),
+      exportMaxRunning: 1,
+      exportDirectory: directory,
+    });
+    await runner.onModuleInit();
+    try {
+      const handler = new StartCustomerExportCommandHandler(runner, fixedClock());
+      const request = { columns: [{ field: "name", header: "Name" }] };
+      const a = await asUser(AT_NORTHSIDE, async () => {
+        setTenantPlacementVersion("shared:1");
+        return handler.execute(AT_NORTHSIDE, request, null);
+      });
+      const b = await asUser(AT_CENTRAL, async () => {
+        setTenantPlacementVersion("city:1");
+        return handler.execute(AT_CENTRAL, request, null);
+      });
+      expect(b.status).toBe("queued");
+      const completed = [
+        lastValueFrom(runner.progress(AT_NORTHSIDE, a.id)),
+        lastValueFrom(runner.progress(AT_CENTRAL, b.id)),
+      ];
+      release();
+      for (const job of await Promise.all(completed)) {
+        expect(job.status).toBe("completed");
+        expect(job.rows).toBeGreaterThan(0);
+      }
+    } finally {
+      release();
+      runner.onModuleDestroy();
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });
