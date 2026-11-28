@@ -12,7 +12,7 @@ namespace Acme.Identity.BusinessLogic.Handlers.Tokens.Create;
 
 internal sealed class CreateTokenCommandHandler : ICreateTokenCommandHandler
 {
-    private const string InvalidCredentials = "Email or password is incorrect.";
+    private const string InvalidCredentials = "Login name or password is incorrect.";
     private static readonly User _unknownUser = new();
     private static readonly Lazy<string> _unknownUserHash = new(() => new PasswordHasher<User>().HashPassword(_unknownUser, Guid.NewGuid().ToString()));
     private readonly IdentityDbContext _dbContext;
@@ -39,9 +39,9 @@ internal sealed class CreateTokenCommandHandler : ICreateTokenCommandHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Emails are stored lower-case, so an exact match is a case-insensitive match.
-        var email = request.Email.Trim().ToLowerInvariant();
-        var wait = _signInThrottle.Begin(email);
+        // A login name identifies one company-bound account. Contact email is never used to choose between accounts.
+        var loginName = request.Email.Trim().ToLowerInvariant();
+        var wait = _signInThrottle.Begin(loginName);
         if (wait > TimeSpan.Zero)
         {
             var seconds = (int)Math.Ceiling(wait.TotalSeconds);
@@ -55,12 +55,12 @@ internal sealed class CreateTokenCommandHandler : ICreateTokenCommandHandler
                 .Include(u => u.Dealer)
                 .Include(u => u.LocationRoles).ThenInclude(r => r.Location)
                 .AsNoTracking()
-                .SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
+                .SingleOrDefaultAsync(u => u.NormalizedLoginName == loginName, cancellationToken);
 
             if (user is null)
             {
-                // An unknown email costs the same as a wrong password: a hash is checked either way, so the time does not say
-                // which emails have an account.
+                // An unknown login name costs the same as a wrong password: a hash is checked either way, so the time does not say
+                // which login names have an account.
                 _passwordHasher.VerifyHashedPassword(_unknownUser, _unknownUserHash.Value, request.Password);
                 throw new ApiException(ApiErrorCategory.Unauthorized, InvalidCredentials);
             }
@@ -71,12 +71,12 @@ internal sealed class CreateTokenCommandHandler : ICreateTokenCommandHandler
                 throw new ApiException(ApiErrorCategory.Unauthorized, InvalidCredentials);
             }
 
-            _signInThrottle.RecordSuccess(email);
+            _signInThrottle.RecordSuccess(loginName);
         }
         catch (Exception exception) when (exception is not ApiException)
         {
             // Not a wrong password (the database out of reach, the request cancelled): the attempt is not counted.
-            _signInThrottle.Abandon(email);
+            _signInThrottle.Abandon(loginName);
             throw;
         }
 
