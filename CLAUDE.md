@@ -5,7 +5,7 @@ React web app, run together by Aspire. `README.md` explains the business, the de
 
 ## Rules that apply to every change
 
-- **Many dealers, one database.** Northwind Motors and City Motors share every table. **Nothing filters for you**:
+- **Dealer placement.** Existing dealers use the shared database; named profiles can isolate companies. All routed databases still require the dealer and location predicates below. **The shared workshop defaults.** Northwind Motors and City Motors share every table. **Nothing filters for you**:
   every query (reads, updates, deletes, and lookups by id) filters by `userContext.dealerId` in its own `where`, and
   every query of location-scoped data (customers, cars, inventory, bins, appointments) also by
   `requireLocation(userContext)`. Every insert sets `dealerId`. Read `docs/standards/multi-tenancy.md` before touching
