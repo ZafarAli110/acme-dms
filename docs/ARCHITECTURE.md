@@ -8,10 +8,10 @@ with its **locations** (physical sites, "rooftops"). Every dealer's data shares 
 
 | Service          | Stack                         | Owns                                                   | Database     |
 | ---------------- | ----------------------------- | ------------------------------------------------------ | ------------ |
-| `identity-api`   | .NET 10, EF Core              | dealers, locations, users, roles; issues access tokens | `identity`   |
+| `identity-api`   | .NET 11, EF Core              | dealers, locations, users, roles; issues access tokens | `identity`   |
 | `dealership-api` | NestJS 12, Drizzle            | parts catalogue, stock, part photos (references)       | `dealership` |
-| `document-api`   | .NET 10, EF Core              | files and their processed variants                     | `documents`  |
-| `gateway-api`    | .NET 10, YARP, EF Core        | routing `/api/<service>/…`; the browsers' sign-ins     | `gateway`    |
+| `document-api`   | .NET 11, EF Core              | files and their processed variants                     | `documents`  |
+| `gateway-api`    | .NET 11, YARP, EF Core        | routing `/api/<service>/…`; the browsers' sign-ins     | `gateway`    |
 | `web`            | React 19, MUI, TanStack Query | the dealership UI                                      | —            |
 
 Rules:
