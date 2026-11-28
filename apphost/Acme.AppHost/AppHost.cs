@@ -6,7 +6,7 @@ var username = builder.AddParameter("dev-username", "acme");
 var password = builder.AddParameter("dev-password", "acme", secret: true);
 
 // Infrastructure (containers)
-var postgres = builder.AddPostgres("postgres", username, password).WithDataVolume();
+var postgres = builder.AddPostgres("postgres", username, password).WithImageTag("19.0").WithDataVolume("acme-dms-postgres19-workshop-data");
 var identityDb = postgres.AddDatabase("identity");
 var dealershipDb = postgres.AddDatabase("dealership");
 var documentsDb = postgres.AddDatabase("documents");
@@ -16,12 +16,12 @@ var gatewayDb = postgres.AddDatabase("gateway");
 var rabbitmq = builder.AddRabbitMQ("rabbitmq", username, password).WithManagementPlugin();
 
 // Services
-var identityApi = builder.AddProject<Projects.Acme_Identity_Service>("identity-api")
+var identityApi = builder.AddDotnetProject("identity-api", "../../backend/identity-api/src/Acme.Identity.Service/Acme.Identity.Service.csproj")
     .WithHttpHealthCheck("/v1/system/health")
     .WithReference(identityDb)
     .WaitFor(identityDb);
 
-var documentApi = builder.AddProject<Projects.Acme_Documents_Service>("document-api")
+var documentApi = builder.AddDotnetProject("document-api", "../../backend/document-api/src/Acme.Documents.Service/Acme.Documents.Service.csproj")
     .WithHttpHealthCheck("/v1/system/health")
     .WithReference(documentsDb)
     .WithReference(rabbitmq)
@@ -54,7 +54,7 @@ builder.AddExecutable("export-worker", "bun", "../../backend/dealership-api", "r
     .WaitFor(dealershipApi);
 
 // The single entry point for the web app: /api/<service>/... is routed to that service with the prefix removed.
-var gateway = builder.AddProject<Projects.Acme_Gateway_Service>("gateway-api")
+var gateway = builder.AddDotnetProject("gateway-api", "../../backend/gateway-api/src/Acme.Gateway.Service/Acme.Gateway.Service.csproj")
     .WithHttpHealthCheck("/v1/system/health")
     .WithReference(identityApi)
     .WithReference(dealershipApi.GetEndpoint("http"))

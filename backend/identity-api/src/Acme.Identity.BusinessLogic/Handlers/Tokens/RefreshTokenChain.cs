@@ -12,7 +12,7 @@ internal static class RefreshTokenChain
     /// after the lock sees what the one before it committed.
     /// </summary>
     public static Task<int> LockAsync(IdentityDbContext dbContext, Guid familyId, CancellationToken cancellationToken) =>
-        dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM refresh_tokens WHERE family_id = {familyId} FOR UPDATE", cancellationToken);
+        dbContext.Database.ExecuteSqlAsync($"SELECT id FROM refresh_tokens WHERE family_id = {familyId} FOR UPDATE", cancellationToken);
 
     /// <summary>Ends the sign-in: every token of the chain is refused from now on, and so is every access token it made.</summary>
     public static Task<int> RevokeAsync(IdentityDbContext dbContext, Guid familyId, DateTimeOffset now, CancellationToken cancellationToken) =>

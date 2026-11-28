@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Acme DMS setup for macOS: Git, Node.js 26 (through fnm), Bun, the .NET 10 SDK, Docker Desktop and the Aspire CLI.
+# Acme DMS setup for macOS: Git, Node.js 26 (through fnm), Bun, the .NET 11 SDK, Docker Desktop and the Aspire CLI.
 # Anything already installed is skipped, so it is safe to run again. It may ask for your password (Homebrew, .NET
 # and Docker Desktop install into system folders).
 #
@@ -77,10 +77,10 @@ if have bun; then note "already installed: bun $(bun --version)"; else
   export PATH="$HOME/.bun/bin:$PATH"
 fi
 
-# ── 5. .NET 10 SDK ──────────────────────────────────────────────────────────────────────────────────────────────────
-say ".NET 10 SDK"
-if have dotnet && dotnet --list-sdks | grep -q '^10\.'; then
-  note "already installed: .NET SDK $(dotnet --list-sdks | grep '^10\.' | tail -1 | cut -d' ' -f1)"
+# ── 5. .NET 11 SDK ──────────────────────────────────────────────────────────────────────────────────────────────────
+say ".NET 11 SDK"
+if have dotnet && dotnet --list-sdks | grep -q '^11\.'; then
+  note "already installed: .NET SDK $(dotnet --list-sdks | grep '^11\.' | tail -1 | cut -d' ' -f1)"
 else
   brew install --cask dotnet-sdk
   add_line 'export PATH="/usr/local/share/dotnet:$PATH"'

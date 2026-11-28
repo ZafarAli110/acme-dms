@@ -203,10 +203,10 @@ web (React) ──► gateway-api ─┼─► dealership-api (NestJS) ── Po
 
 | Service          | Language            | Owns                                                                                          |
 | ---------------- | ------------------- | --------------------------------------------------------------------------------------------- |
-| `identity-api`   | C# (.NET 10)        | dealers, locations, users, roles; issues access tokens (JWT)                                  |
+| `identity-api`   | C# (.NET 11)        | dealers, locations, users, roles; issues access tokens (JWT)                                  |
 | `dealership-api` | TypeScript (NestJS) | parts catalogue, stock and other dealership data                                              |
 | `export-worker`  | TypeScript (NestJS) | runs the exports dealership-api queues; no HTTP, same codebase                                |
-| `document-api`   | C# (.NET 10)        | photos and files, image processing                                                            |
+| `document-api`   | C# (.NET 11)        | photos and files, image processing                                                            |
 | `gateway-api`    | C# (YARP)           | the only entry point: `/api/<service>/...` goes to that service; keeps the browsers' sign-ins |
 | `web`            | TypeScript (React)  | the dealership UI; talks only to the gateway                                                  |
 
@@ -285,10 +285,10 @@ What it installs:
 | Git                                                   | recent  | `git --version`    |
 | GitHub CLI (`gh`)                                     | recent  | `gh --version`     |
 | Node.js, through [fnm](https://github.com/Schniz/fnm) | 26      | `node -v`          |
-| Bun                                                   | 1.4.4+  | `bun -v`           |
-| .NET SDK (the SDK, not just the runtime)              | 10      | `dotnet --version` |
+| Bun                                                   | 1.4.5+  | `bun -v`           |
+| .NET SDK (the SDK, not just the runtime)              | 11      | `dotnet --version` |
 | Docker Desktop                                        | current | `docker info`      |
-| Aspire CLI                                            | 13.6    | `aspire --version` |
+| Aspire CLI                                            | 17.0    | `aspire --version` |
 
 **Node.js comes through fnm, so a Node you already have is not touched.** Inside this folder fnm switches to the Node in
 `.nvmrc` (26, the current LTS) on its own; everywhere else you keep the version you had. The script checks this at
@@ -540,3 +540,7 @@ If identity-api ever cannot open the signing key in use (its Data Protection key
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+PostgreSQL 19 uses a new data volume; restore older data through a logical dump/restore. Existing PostgreSQL 18 volumes are retained.
+
+This refresh uses the approved one-time seven-day release-age exception; `bunfig.toml` retains the normal seven-day rule for future updates.
