@@ -12,6 +12,8 @@ describe("readSettings", () => {
 
   it("uses the defaults when nothing is set, and null for what only Aspire or a deployment provides", () => {
     expect(readSettings({})).toEqual({
+      tenantCatalogKey: null,
+      tenantDatabaseProfiles: {},
       port: 3000,
       logLevel: "info",
       requestTimeoutMs: 30_000,

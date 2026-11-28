@@ -54,6 +54,29 @@ public sealed class CreateTokenCommandHandlerTests
         Assert.AreEqual(ApiErrorCategory.Unauthorized, ex.Category);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_SharedContactEmail_AuthenticatesOnlyTheSpecifiedCompanyAccount()
+    {
+        await using var database = await DemoDatabase.CreateAsync(TestContext.CancellationToken);
+        var second = new User
+        {
+            DealerId = DemoData.CityMotors,
+            Email = "sam@northwind.test",
+            LoginName = "sam.city",
+            DisplayName = "City account",
+        };
+        second.PasswordHash = new PasswordHasher<User>().HashPassword(second, DemoData.Password);
+        database.Users.Add(second);
+        await database.SaveChangesAsync(TestContext.CancellationToken);
+        var handler = CreateHandler(database);
+        var northwind = await handler.ExecuteAsync(new TokenCreateRequestDto("sam@northwind.test", DemoData.Password), TestContext.CancellationToken);
+        var city = await handler.ExecuteAsync(new TokenCreateRequestDto(" SAM.CITY ", DemoData.Password), TestContext.CancellationToken);
+        Assert.AreEqual(DemoData.NorthwindMotors.ToString(), new JsonWebToken(northwind.Response.AccessToken).GetClaim("dealer_id").Value);
+        Assert.AreEqual(DemoData.CityMotors.ToString(), new JsonWebToken(city.Response.AccessToken).GetClaim("dealer_id").Value);
+        Assert.AreEqual(second.Id.ToString(), new JsonWebToken(city.Response.AccessToken).GetClaim("sub").Value);
+        await Assert.ThrowsExactlyAsync<ApiException>(() => handler.ExecuteAsync(new TokenCreateRequestDto("sam.city", "wrong"), TestContext.CancellationToken));
+    }
+
     private static CreateTokenCommandHandler CreateHandler(IdentityDbContext dbContext)
     {
         var keyProvider = new Mock<ISigningKeyProvider>();

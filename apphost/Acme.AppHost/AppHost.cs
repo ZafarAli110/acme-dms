@@ -1,5 +1,6 @@
 // Acme DMS local environment. `aspire run` starts everything below and prints the dashboard URL.
 var builder = DistributedApplication.CreateBuilder(args);
+var tenantCatalogKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 
 // Development-only credentials, deliberately simple and fixed so people and tools can connect (see README).
 var username = builder.AddParameter("dev-username", "acme");
@@ -18,6 +19,7 @@ var rabbitmq = builder.AddRabbitMQ("rabbitmq", username, password).WithManagemen
 // Services
 var identityApi = builder.AddDotnetProject("identity-api", "../../backend/identity-api/src/Acme.Identity.Service/Acme.Identity.Service.csproj")
     .WithHttpHealthCheck("/v1/system/health")
+    .WithEnvironment("TenantCatalog__ServiceKey", tenantCatalogKey)
     .WithReference(identityDb)
     .WaitFor(identityDb);
 
@@ -35,6 +37,8 @@ var dealershipApi = builder.AddExecutable("dealership-api", "bun", "../../backen
     .WithHttpEndpoint(env: "PORT")
     .WithHttpHealthCheck("/v1/system/health")
     .WithOtlpExporter()
+    .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
+    .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
     .WithReference(dealershipDb)
     .WithReference(rabbitmq)
     .WithReference(identityApi)
