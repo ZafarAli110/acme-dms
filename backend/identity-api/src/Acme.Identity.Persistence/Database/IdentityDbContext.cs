@@ -28,6 +28,11 @@ public sealed class IdentityDbContext : DbContext
 
         modelBuilder.Entity<Dealer>(dealer =>
         {
+            dealer.Property(d => d.DatabaseProfile).HasMaxLength(64).HasDefaultValue("shared");
+            dealer.Property(d => d.PlacementRevision).HasDefaultValue(1L).IsConcurrencyToken();
+            dealer.Property(d => d.PlacementState).HasMaxLength(20).HasDefaultValue("ready");
+            dealer.ToTable(table => table.HasCheckConstraint("ck_dealers_placement",
+                "placement_revision > 0 AND placement_state IN ('ready', 'suspended', 'moving') AND database_profile ~ '^[a-z][a-z0-9-]{0,63}$'"));
             dealer.Property(d => d.Name).HasMaxLength(200);
             dealer.ToTable(table => table.HasCheckConstraint("ck_dealers_deleted", "is_deleted = (deleted_at IS NOT NULL) AND is_deleted = (deleted_by IS NOT NULL)"));
             dealer.HasQueryFilter(d => !d.IsDeleted);
@@ -48,7 +53,13 @@ public sealed class IdentityDbContext : DbContext
         {
             user.Property(u => u.Email).HasMaxLength(320);
             user.Property(u => u.DisplayName).HasMaxLength(200);
-            user.HasIndex(u => u.Email).IsUnique().HasFilter("NOT is_deleted");
+            user.Property(u => u.LoginName).HasMaxLength(320).HasDefaultValueSql("uuidv7()::text");
+            user.Property(u => u.NormalizedLoginName).HasMaxLength(320).HasComputedColumnSql("lower(btrim(login_name))", stored: true);
+            user.Property(u => u.NormalizedEmail).HasMaxLength(320).HasComputedColumnSql("lower(btrim(email))", stored: true);
+            user.HasIndex(u => u.DealerId);
+            user.HasIndex(u => u.NormalizedLoginName).IsUnique();
+            user.HasIndex(u => new { u.DealerId, u.NormalizedEmail }).HasFilter("NOT is_deleted");
+            user.ToTable(table => table.HasCheckConstraint("ck_users_login_name", "length(btrim(login_name)) > 0"));
             user.ToTable(table => table.HasCheckConstraint("ck_users_deleted", "is_deleted = (deleted_at IS NOT NULL) AND is_deleted = (deleted_by IS NOT NULL)"));
             user.HasQueryFilter(u => !u.IsDeleted);
             user.HasOne(u => u.Dealer).WithMany().HasForeignKey(u => u.DealerId);

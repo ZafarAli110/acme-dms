@@ -1,3 +1,5 @@
+import { Optional } from "@nestjs/common";
+import { DATABASE_FLEET, type DatabaseFleet, visitDatabasesAsync } from "#persistence/tenancy/database-fleet";
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import {
   DOCUMENT_MESSAGE_PUBLISHER,
@@ -28,6 +30,7 @@ export class PhotoSweeper implements OnApplicationBootstrap, OnApplicationShutdo
     @Inject(UNIT_OF_WORK_FACTORY) unitOfWorkFactory: IUnitOfWorkFactory,
     @Inject(CLOCK) clock: IClock,
     @Inject(DOCUMENT_MESSAGE_PUBLISHER) publisher: IDocumentMessagePublisher,
+    @Optional() @Inject(DATABASE_FLEET) private readonly _fleet?: DatabaseFleet,
   ) {
     this._unitOfWorkFactory = unitOfWorkFactory;
     this._clock = clock;
@@ -48,6 +51,10 @@ export class PhotoSweeper implements OnApplicationBootstrap, OnApplicationShutdo
 
   /** One sweep. Never rejects: a sweep that fails is logged, and the next one tries again. */
   public async sweepAsync(): Promise<void> {
+    await visitDatabasesAsync(this._fleet, () => this.sweepOnDatabaseAsync());
+  }
+
+  private async sweepOnDatabaseAsync(): Promise<void> {
     try {
       await using work = await this._unitOfWorkFactory.beginAsync();
       const { timedOut, unclaimed } = await sweepPhotosAsync(work.db, this._clock.now());
