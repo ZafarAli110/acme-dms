@@ -59,6 +59,23 @@ export class ReadBatchPool extends Pool {
 
   /** Spend the request's cumulative wait, return late leases unused, and never execute an abandoned queued read. */
   public override async acquire(): ReturnType<Pool["acquire"]> {
+    return tracer.startActiveSpan(
+      "postgresql.pool.acquire",
+      { kind: SpanKind.CLIENT, attributes: { "db.system.name": "postgresql" } },
+      async (span) => {
+        try {
+          return await this.acquireForRequestAsync();
+        } catch (error) {
+          span.setStatus({ code: SpanStatusCode.ERROR });
+          throw error;
+        } finally {
+          span.end();
+        }
+      },
+    );
+  }
+
+  private async acquireForRequestAsync(): ReturnType<Pool["acquire"]> {
     const request = currentRequest();
     request?.signal.throwIfAborted();
     if (request) request.connectBy ??= performance.now() + this._waitMs;

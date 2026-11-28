@@ -1,6 +1,26 @@
 import { describe, expect, it } from "bun:test";
 
-import { classify } from "./load-test";
+import { classify, createSeededRandom, workloadPath } from "./load-test";
+
+const sample = (seed: number) => Array.from({ length: 1000 }, createSeededRandom(seed));
+
+describe("repeatable read workloads", () => {
+  it("repeats choices for the same seed, varies different seeds and stays in the random range", () => {
+    expect(sample(0)).toEqual(sample(0));
+    expect(sample(42)).not.toEqual(sample(43));
+    expect(sample(0xffffffff).every((value) => value >= 0 && value < 1)).toBe(true);
+  });
+
+  it("ignores only cursor signatures, preserving all other request choices", () => {
+    expect(workloadPath("/customers?pageSize=25&after=payload.signatureA")).toBe(
+      workloadPath("/customers?pageSize=25&after=payload.signatureB"),
+    );
+    expect(workloadPath("/customers?after=payload.signatureA")).not.toBe(
+      workloadPath("/customers?after=other.signatureA"),
+    );
+    expect(workloadPath("/customers?page=1")).not.toBe(workloadPath("/customers?page=2"));
+  });
+});
 
 describe("classify", () => {
   it("counts the system saying busy apart from failures (ACME-121)", () => {

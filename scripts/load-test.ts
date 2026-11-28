@@ -4,6 +4,7 @@
 //
 //   bun run load-test                                        100 requests a second from 50 people, for 60 seconds
 //   bun run load-test --rate 3300 --people 200 --seconds 120
+//   bun run load-test --rate 600 --warm-up 30 --seconds 30 --seed 1179602  repeatable read choices + request hash
 //   bun run load-test --target-rps 3300 --target-p95 300     sends at 3,300 a second; exits 1 when fewer are answered,
 //                                                            p95 is over 300 ms, or more than 1% fail
 //   bun run load-test --writes 5                             5% of requests add or edit a customer (they stay)
@@ -33,10 +34,12 @@
 // `bun run dev`, and compare runs on the same machine: a laptop's numbers say before against after, not what
 // production will do. Each person keeps their share at the gateway (RateLimit:RequestsPerSecond, 20 a second): a 429
 // means one person asked for more than a person would; add people rather than raising it.
+import { createHash } from "node:crypto";
 import { type LoadWatch, watchLoad } from "./load-watch";
 import { DEMO_PASSWORD, DEMO_USERS, type Location, resourceUrl } from "./running-system";
 
 interface Options {
+  seed: number | null;
   people: number;
   rate: number;
   seconds: number;
@@ -112,8 +115,31 @@ const SHARE_PER_PERSON = 20;
 /** How the people are spread over the locations, out of 100. A location nobody can work at is left out. */
 const LOCATION_SHARES: Record<string, number> = { Northside: 50, Riverside: 25, Westgate: 15, Central: 10 };
 
+let random = Math.random;
+
+/** Repeat a read-only workload independently of response timing; each run also prints its actual request hash. */
+export function createSeededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Cursor signatures change when AppHost restarts; retain the complete cursor payload in the workload hash. */
+export function workloadPath(path: string): string {
+  const parsed = new URL(path, "http://workload.local");
+  for (const key of ["after", "before"]) {
+    const token = parsed.searchParams.get(key);
+    if (token) parsed.searchParams.set(key, token.split(".")[0]!);
+  }
+  return parsed.pathname + parsed.search;
+}
+
 function pick(low: number, high: number): number {
-  return low + Math.floor(Math.random() * (high - low + 1));
+  return low + Math.floor(random() * (high - low + 1));
 }
 
 function oneOf<T>(items: T[]): T | undefined {
@@ -122,7 +148,7 @@ function oneOf<T>(items: T[]): T | undefined {
 
 /** Most people stay on the first pages; some go further, a few to the end. */
 function pickPage(lastPage: number): number {
-  const roll = Math.random();
+  const roll = random();
   if (roll < 0.6) {
     return pick(1, Math.min(3, lastPage));
   }
@@ -137,7 +163,7 @@ function pickPage(lastPage: number): number {
  * (cursors), the last page, and now and then a jump by number (offset, up to page 400).
  */
 function listPage(place: Place): string {
-  const roll = Math.random();
+  const roll = random();
   const cursor = oneOf(place.cursors);
   if (roll < 0.45 || !cursor) {
     return "page=1";
@@ -204,7 +230,7 @@ const READS: Kind[] = [
       return {
         method: "GET",
         path:
-          Math.random() < 0.6 || !city
+          random() < 0.6 || !city
             ? "/api/dealership/v1/customers/count"
             : `/api/dealership/v1/customers/count?filterField=city&filterOperator=equals&filterValue=${encodeURIComponent(city)}`,
       };
@@ -215,7 +241,7 @@ const READS: Kind[] = [
     weight: 15,
     call: (person) => {
       const customer = someCustomer(person);
-      const roll = Math.random();
+      const roll = random();
       const digits = customer?.phone?.replace(/\D/g, "") ?? "";
       const text =
         roll < 0.2 && digits.length >= 6
@@ -230,7 +256,7 @@ const READS: Kind[] = [
     name: "customers filtered or sorted",
     weight: 10,
     call: (person) => {
-      const roll = Math.random();
+      const roll = random();
       const city = someCustomer(person)?.city;
       const query =
         roll < 0.4
@@ -273,7 +299,7 @@ const READS: Kind[] = [
     call: () => ({
       method: "GET",
       path:
-        Math.random() < 0.5
+        random() < 0.5
           ? "/api/dealership/v1/parts/count"
           : `/api/dealership/v1/parts/count?search=${encodeURIComponent(oneOf(PARTS_SEARCHES) ?? "brake")}`,
     }),
@@ -349,10 +375,11 @@ const WRITES: Kind[] = [
 
 const USAGE =
   "Usage: bun run load-test [--rate N] [--people N] [--seconds N] [--warm-up N] [--calm N] [--timeout ms] [--writes %] " +
-  "[--target-rps N] [--target-p95 ms] [--through-web]";
+  "[--target-rps N] [--target-p95 ms] [--seed N] [--through-web]";
 
 function parseOptions(argv: string[]): Options {
   const options: Options = {
+    seed: null,
     people: 50,
     rate: 0,
     seconds: 60,
@@ -377,12 +404,17 @@ function parseOptions(argv: string[]): Options {
       console.error(`--in-flight is gone: the test now sends at a fixed rate (--rate N a second). ${USAGE}`);
       process.exit(1);
     }
-    const allowsZero = flag === "--warm-up" || flag === "--writes" || flag === "--calm";
+    const allowsZero = flag === "--warm-up" || flag === "--writes" || flag === "--calm" || flag === "--seed";
     if (!Number.isFinite(value) || value < 0 || (value === 0 && !allowsZero)) {
       console.error(`${flag} takes a ${allowsZero ? "" : "positive "}number. ${USAGE}`);
       process.exit(1);
     }
     switch (flag) {
+      case "--seed":
+        if (!Number.isSafeInteger(value) || value > 0xffffffff)
+          throw new Error("--seed must be a 32-bit unsigned integer");
+        options.seed = value;
+        break;
       case "--people":
         options.people = value;
         break;
@@ -607,6 +639,8 @@ async function main(): Promise<void> {
     );
   }
   const options = parseOptions(process.argv.slice(2));
+  random = options.seed === null ? Math.random : createSeededRandom(options.seed);
+  const workload = createHash("sha256");
   // Straight to the gateway, as a load balancer would send and as every earlier figure was; or through the web server's
   // HTTPS, as a browser comes in (ACME-130). Bun's fetch speaks HTTP/1.1 to it (its HTTP/2 client is experimental), and
   // trusts the development certificate through NODE_EXTRA_CA_CERTS (`bun run load-test` sets it).
@@ -652,7 +686,7 @@ async function main(): Promise<void> {
 
   const sendAsync = async (dueAt: number, phase: Phase): Promise<void> => {
     const person = oneOf(people);
-    const kind = options.writes > 0 && Math.random() * 100 < options.writes ? oneOf(writes) : oneOf(reads);
+    const kind = options.writes > 0 && random() * 100 < options.writes ? oneOf(writes) : oneOf(reads);
     if (!person || !kind) {
       return;
     }
@@ -661,6 +695,16 @@ async function main(): Promise<void> {
       mostBehindMs = Math.max(mostBehindMs, performance.now() - dueAt);
     }
     const call = kind.call(person);
+    workload.update(
+      JSON.stringify([
+        phase,
+        person.user,
+        person.place.location.id,
+        call.method,
+        workloadPath(call.path),
+        call.body ?? null,
+      ]) + "\n",
+    );
     let status: string;
     try {
       const response = await fetch(`${gateway}${call.path}`, {
@@ -743,7 +787,9 @@ async function main(): Promise<void> {
   }
   await sendPhaseAsync("warm-up", options.rate, options.warmUp);
   watching.watch = watchLoad(postgresUrl);
+  const measuredFrom = Date.now();
   await sendPhaseAsync("rush", options.rate, options.seconds);
+  const measuredTo = Date.now();
   if (options.calm > 0) {
     await sendPhaseAsync("calm after", calmRate, options.calm);
   }
@@ -760,6 +806,8 @@ async function main(): Promise<void> {
       all.statuses.set(status, (all.statuses.get(status) ?? 0) + count);
     }
   }
+  console.log(`Workload SHA256: ${workload.digest("hex")}; seed: ${options.seed ?? "random"}`);
+  console.log(`Measured window UTC: ${new Date(measuredFrom).toISOString()} to ${new Date(measuredTo).toISOString()}`);
   const failed = failures(all);
   const toldBusy = busy(all);
   const answeredInTime = all.times.length - failed - toldBusy;

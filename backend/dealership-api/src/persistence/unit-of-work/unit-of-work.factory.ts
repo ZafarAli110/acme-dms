@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { Pool, PoolClient, QueryResult } from "pg";
 import {
   currentDataScope,
@@ -26,6 +27,7 @@ export interface ConnectionWaits {
 }
 
 const logger = new Logger("UnitOfWorkFactory");
+const tracer = trace.getTracer("acme.postgres");
 
 /** A request's later units of work still get this long, so one that is nearly out of its wait is not refused at once. */
 const LEAST_WAIT_MS = 100;
@@ -60,7 +62,26 @@ export class UnitOfWorkFactory implements IUnitOfWorkFactory {
     if (this._pools.batches && isInRequest() && !currentRequest()?.saves) {
       return this._pools.batches.readAsync(build);
     }
-    await using work = await this.beginAsync({ readOnly: true });
+    if (this._pools.comparisonReads && isInRequest() && !currentRequest()?.saves) {
+      return tracer.startActiveSpan("postgresql.pg_read_batch", { kind: SpanKind.CLIENT }, async (span) => {
+        try {
+          return await this.readLegacyBatchAsync(build, this._pools.comparisonReads);
+        } catch (error) {
+          span.setStatus({ code: SpanStatusCode.ERROR });
+          throw error;
+        } finally {
+          span.end();
+        }
+      });
+    }
+    return this.readLegacyBatchAsync(build);
+  }
+
+  private async readLegacyBatchAsync<T extends ReadQueries>(
+    build: (db: ReadDatabase) => T,
+    pool?: Pool,
+  ): Promise<ReadResults<T>> {
+    await using work = await this.beginOnPoolAsync({ readOnly: true }, pool);
     const results: unknown[] = [];
     for (const query of build(work.db)) results.push(await query);
     return results as ReadResults<T>;
@@ -69,8 +90,12 @@ export class UnitOfWorkFactory implements IUnitOfWorkFactory {
   public async beginAsync(
     options: { readOnly: boolean; asOwner?: boolean } = { readOnly: false },
   ): Promise<UnitOfWork> {
+    return this.beginOnPoolAsync(options);
+  }
+
+  private async beginOnPoolAsync(options: { readOnly: boolean; asOwner?: boolean }, pool?: Pool): Promise<UnitOfWork> {
     const request = currentRequest();
-    const client = await this.connectAsync(request);
+    const client = await this.connectAsync(request, pool);
     let pid: number | null = null;
     try {
       const begin = options.readOnly ? "BEGIN READ ONLY" : "BEGIN";
@@ -115,11 +140,11 @@ export class UnitOfWorkFactory implements IUnitOfWorkFactory {
   }
 
   /** A connection from the pool the request uses, within its wait; "busy" past it, inside a request only. */
-  private async connectAsync(request: RequestInfo | null): Promise<PoolClient> {
+  private async connectAsync(request: RequestInfo | null, override?: Pool): Promise<PoolClient> {
     if (!this._waits) {
-      return this._pools.saves.connect();
+      return (override ?? this._pools.saves).connect();
     }
-    const pool = request && !request.saves ? this._pools.lists : this._pools.saves;
+    const pool = override ?? (request && !request.saves ? this._pools.lists : this._pools.saves);
     // One wait for the whole request (its ids, then its rows, are two units of work): "busy" within one wait.
     // After the request has committed, it is never told "busy": the answer must say what was saved.
     let waitMs = this._waits.backgroundMs;

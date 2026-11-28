@@ -52,6 +52,8 @@ export function createDatabasePool(
  */
 export interface DatabasePools {
   batches?: ReadBatchPool;
+  /** Benchmark control: same dedicated detail-read budget as native mode, using pg. */
+  comparisonReads?: Pool;
   lists: Pool;
   saves: Pool;
   health: Pool;
@@ -60,6 +62,7 @@ export interface DatabasePools {
 
 export interface DatabasePoolsOptions {
   nativeReadBatches?: boolean;
+  compareReadBatches?: boolean;
   listWaitMs?: number;
   /** All of lists and saves: `DATABASE_MAX_CONNECTIONS`. */
   maxConnections: number;
@@ -79,9 +82,12 @@ export function createDatabasePools(connectionString: string, options: DatabaseP
     });
   const saveConnections = Math.min(options.saveConnections, options.maxConnections - 1);
   const listConnections = options.maxConnections - saveConnections;
-  const batchConnections = options.nativeReadBatches && listConnections > 1 ? Math.min(2, listConnections - 1) : 0;
+  const batchConnections =
+    (options.nativeReadBatches || options.compareReadBatches) && listConnections > 1
+      ? Math.min(2, listConnections - 1)
+      : 0;
   return {
-    ...(batchConnections
+    ...(batchConnections && options.nativeReadBatches
       ? {
           batches: new ReadBatchPool(
             connectionString,
@@ -90,6 +96,9 @@ export function createDatabasePools(connectionString: string, options: DatabaseP
             options.statementTimeoutMs,
           ),
         }
+      : {}),
+    ...(batchConnections && options.compareReadBatches && !options.nativeReadBatches
+      ? { comparisonReads: pool(batchConnections) }
       : {}),
     lists: pool(listConnections - batchConnections),
     saves: pool(saveConnections),

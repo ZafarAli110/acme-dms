@@ -25,6 +25,8 @@ const readAsync = (driver: UnitOfWorkFactory) => driver.readBatchAsync((db) => [
 describe("native read batches in the service", () => {
   let database: TestDatabase;
   let pools: DatabasePools;
+  let controlPools: DatabasePools;
+  let control: UnitOfWorkFactory;
   let single: ReadBatchPool;
   let factory: UnitOfWorkFactory;
 
@@ -39,6 +41,15 @@ describe("native read batches in the service", () => {
       listWaitMs: 100,
     });
     factory = new UnitOfWorkFactory(pools);
+    controlPools = createDatabasePools(database.connectionString, {
+      maxConnections: 12,
+      saveConnections: 4,
+      connectionTimeoutMs: 1000,
+      statementTimeoutMs: 2000,
+      compareReadBatches: true,
+      listWaitMs: 100,
+    });
+    control = new UnitOfWorkFactory(controlPools, { listMs: 100, saveMs: 100, backgroundMs: 1000 });
     single = new ReadBatchPool(database.connectionString, 1, 100, null);
     const seed = seedKit(database.db);
     await seed.addCustomerAsync({ surname: "Visible", locationId: AT_NORTHSIDE.locationId! });
@@ -57,6 +68,7 @@ describe("native read batches in the service", () => {
   afterAll(async () => {
     await single.end();
     await Promise.all(Object.values(pools).map((pool) => pool.end()));
+    await Promise.all(Object.values(controlPools).map((pool) => pool.end()));
     await database[Symbol.asyncDispose]();
   });
 
@@ -65,22 +77,38 @@ describe("native read batches in the service", () => {
     expect(pools.saves.options.max).toBe(4);
     expect(pools.health.options.max).toBe(1);
     expect(pools.cancels.options.max).toBe(1);
+    expect(controlPools.lists.options.max).toBe(6);
+    expect(controlPools.comparisonReads!.options.max).toBe(2);
+    expect(controlPools.saves.options.max).toBe(4);
   });
 
   it("matches pg including microseconds, scope and deleted rows", async () => {
-    const legacy = new UnitOfWorkFactory({
-      lists: pools.lists,
-      saves: pools.saves,
-      health: pools.health,
-      cancels: pools.cancels,
-    });
     for (const user of [AT_NORTHSIDE, AT_RIVERSIDE, AT_CENTRAL]) {
-      const before = await scopedAsync(user, () => readAsync(legacy));
+      const before = await scopedAsync(user, () => readAsync(control));
       const after = await scopedAsync(user, () => readAsync(factory));
       expect(JSON.stringify(after)).toBe(JSON.stringify(before));
       expect(after[0]).toHaveLength(1);
       expect(after[0][0]!.createdAt.toString()).toBe("2026-11-28T12:34:56.123456Z");
     }
+  });
+
+  it("routes control detail reads independently of a full legacy pool", async () => {
+    const held = await Promise.all(Array.from({ length: 6 }, () => controlPools.lists.connect()));
+    try {
+      await expect(scopedAsync(AT_NORTHSIDE, () => readAsync(control))).resolves.toHaveLength(1);
+    } finally {
+      for (const client of held) client.release();
+    }
+  });
+
+  it("applies backpressure on the dedicated pg control pool and returns late leases unused", async () => {
+    const held = await Promise.all(Array.from({ length: 2 }, () => controlPools.comparisonReads!.connect()));
+    try {
+      await expect(scopedAsync(AT_NORTHSIDE, () => readAsync(control))).rejects.toBeInstanceOf(DatabaseBusyError);
+    } finally {
+      for (const client of held) client.release();
+    }
+    await expect(scopedAsync(AT_NORTHSIDE, () => readAsync(control))).resolves.toHaveLength(1);
   });
 
   it("keeps concurrent scopes isolated and an unscoped pooled read fails closed", async () => {

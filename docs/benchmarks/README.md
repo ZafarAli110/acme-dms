@@ -224,6 +224,10 @@ bun run trace-breakdown --seconds 60                        # where requests wai
 
 ## Native batches in the real application (28 Nov 2026)
 
+**Follow-up:** the [matched read-pool experiment](#matched-read-pool-follow-up) below did not reproduce the slowdown.
+The initial HTTP comparison in this section changed pool allocation as well as driver mode, so it cannot establish
+that the native driver itself is slower.
+
 The feature branch now integrates native atomic batches into **customer detail and part detail HTTP handlers**.
 Customer detail batches scope setup and its row query; part detail batches scope setup, the stocked part and photos.
 Both still require a selected location and use the existing RLS policies. Other handlers, owner-scoped searches,
@@ -260,7 +264,7 @@ Verified in the running production-mode stack:
   enforcement, running-batch cancellation, clean reuse after cancellation/error, queued cancellation, exhausted-pool
   backpressure and preservation of the connection budget. The shared handler-test setup enables the native path.
 
-### HTTP results and decision
+### Initial unmatched HTTP results and decision
 
 Both modes used the same updated handlers, four API replicas, large demo dataset, 30-second measured windows and
 10-second warm-ups through the gateway, on AC power. `pg` ran 800, 900, 900, 800/s in that order. Native ran 800 and
@@ -292,3 +296,75 @@ batch spans were p50 10 / p95 40 ms. These are different request populations, no
 They identify remaining legacy-pool contention; the static split of the read budget may contribute and needs to be
 assessed before wider adoption. Faster batched SQL alone has not raised the mixed HTTP capacity ceiling. Keep `pg`
 as the default; native mode remains available for reproducible service-level evaluation. Tenant architecture is unchanged.
+
+## Matched read-pool follow-up
+
+The earlier comparison changed both driver mode and pool allocation. It did not establish that the native driver
+itself was slower. This follow-up adds a `pg-split` benchmark control and repeats the same read-only HTTP workload
+with matched allocations. The normal `pg` default is unchanged.
+
+| Mode       | General read connections | Dedicated detail connections | Save connections | Control connections |
+| ---------- | ------------------------ | ---------------------------- | ---------------- | ------------------- |
+| `pg`       | 8                        | 0 (uses general pool)        | 4                | 2                   |
+| `pg-split` | 6                        | 2, `pg` sequential reads     | 4                | 2                   |
+| `native`   | 6                        | 2, native atomic batches     | 4                | 2                   |
+
+These are per-replica limits; every mode uses four API replicas and the same 14-connection total per replica. In the
+matched modes only customer and part detail reads use the dedicated pool; all other paths and their budgets match.
+Both matched paths have batch-level tracing; native acquisition now has an explicit pool-wait span, which
+`trace-breakdown` classifies as waiting rather than SQL execution.
+
+Each run restarts the full production-mode stack, waits for healthy resources, warms at 600/s for 30 seconds, then
+measures another 30 seconds at 600/s. The order is `pg → pg-split → native → native → pg-split → pg` to include reverse
+repeats. All runs use 50 sessions, the existing bulk dataset, AC power, one seed (`1179602`) and the same request mix.
+No tests, builds or telemetry exports run during measurement; sampled trace exports are collected afterward.
+
+The load tool's new `--seed` option controls request choices and reports a SHA256 fingerprint of the actual generated
+workload, including warm-up. Session cookies and cursor HMAC signatures are excluded; user, location, method, path,
+cursor payload and body remain included. **All six fingerprints match:**
+`dd06a93a047e3bf5b6d26a1434f304e70fbbdf0244685d99fcb0cc4e4e2fdf05`.
+All six runs answered all 18,000 measured requests, with no busy responses, errors or timeouts: **108,000 successful
+measured requests**, plus the excluded warm-ups.
+
+| Order | Mode       | Good responses | Busy | Failed/timeouts | HTTP p95 ms | HTTP p99 ms |
+| ----- | ---------- | -------------- | ---- | --------------- | ----------- | ----------- |
+| 1     | `pg`       | 18,000         | 0    | 0               | 36          | 251         |
+| 2     | `pg-split` | 18,000         | 0    | 0               | 24          | 90          |
+| 3     | `native`   | 18,000         | 0    | 0               | 23          | 55          |
+| 4     | `native`   | 18,000         | 0    | 0               | 23          | 52          |
+| 5     | `pg-split` | 18,000         | 0    | 0               | 22          | 62          |
+| 6     | `pg`       | 18,000         | 0    | 0               | 23          | 60          |
+
+[Machine-readable results](./drizzle-read-pool-comparison.json) preserve each run's exact measurement window in UTC,
+request fingerprint, latency, CPU, swap allocation and sampled pool/batch span summaries. The trace sample shows
+native detail batches at p95 **2 / 2 ms**, versus **6 / 4 ms** for `pg-split`. Both matched modes' dedicated-pool and
+remaining-pool waits report p95 **0 ms** at the CLI's whole-millisecond resolution. Those sampled batch percentiles
+are not whole-HTTP percentiles, and the samples differ because traces are sampled at 10%.
+
+**The earlier native regression did not reproduce.** Native and `pg-split` mixed HTTP latency is essentially the
+same in these repeats; native reduces the detail batch's elapsed time. The pool split alone did not reproduce the
+earlier 600/s stalls either, so it is not a demonstrated explanation for that incident. The earlier overloaded
+runs observed real queueing, but their unmatched allocations, unseeded requests, shorter 10-second warm-up and
+shared-machine state prevent attributing the slowdown to the driver. Changing those conditions together also means
+this follow-up cannot identify exactly which condition caused the old stalls. Allocated swap is not a measurement
+of active paging; no paging-rate evidence was collected to establish that as the cause.
+
+This is evidence for functional native batching with comparable mixed-workload latency at **600 offered requests/s**,
+not proof of a higher throughput ceiling. Only the two detail endpoints use it; most request paths still use `pg`.
+One laptop, one seed and two repeats per mode do not establish a universal performance ranking. Keep `pg` as the
+default while evaluating broader adoption and peak-load pool sizing separately.
+
+Reproduce each arm, replacing the driver with `pg`, `pg-split` or `native` in the order above:
+
+```sh
+bun run stop
+DATABASE_READ_DRIVER=pg-split bun run start:prod --load-test
+# After all resources are healthy, in another terminal:
+bun run load-test --rate 600 --people 50 --warm-up 30 --seconds 30 --seed 1179602 --target-p95 300
+```
+
+The benchmark control has real-Postgres checks for scoped results and microseconds, independent routing while all
+six general read connections are held, dedicated-pool exhaustion and late-lease release. The script tests verify
+seed repeatability, cursor-signature normalization and classification of native acquisition as pool wait.
+
+Final validation: all 23 fast-gate tasks passed, all 40 script/hook tests passed, and the root script typecheck and lint passed.

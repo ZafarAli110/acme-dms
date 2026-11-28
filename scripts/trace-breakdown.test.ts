@@ -73,6 +73,11 @@ function request(
 }
 
 describe("trace-breakdown", () => {
+  test("counts native acquisition as pool wait rather than SQL execution", () => {
+    const spans = request("native", 1, { total: 20, session: 2, call: 16, api: 14, sql: [3, 4], wait: 5 });
+    spans.find((span) => span.name === "pg-pool.connect")!.name = "postgresql.pool.acquire";
+    expect(requestTimes(spans, AT, AT + 60_000)[0]).toMatchObject({ connectionWait: 5, sql: 7, statements: 2 });
+  });
   test("splits a request into session read, hop, API code, connection wait and SQL", () => {
     const spans = request("t1", 1, { total: 20, session: 2, call: 16, api: 14, sql: [3, 4], wait: 5 });
 

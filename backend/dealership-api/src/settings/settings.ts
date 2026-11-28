@@ -78,7 +78,7 @@ export interface Environment {
 }
 
 export interface Settings {
-  databaseReadDriver: "pg" | "native";
+  databaseReadDriver: "pg" | "pg-split" | "native";
   port: number;
   logLevel: string;
   /** How long a request may take: then it is answered 504 and the calls it made to other services are cancelled. */
@@ -127,8 +127,8 @@ export interface Settings {
 
 export function readSettings(environment: Environment): Settings {
   const databaseReadDriver = environment.DATABASE_READ_DRIVER ?? "pg";
-  if (databaseReadDriver !== "pg" && databaseReadDriver !== "native")
-    throw new Error("DATABASE_READ_DRIVER must be pg or native");
+  if (databaseReadDriver !== "pg" && databaseReadDriver !== "native" && databaseReadDriver !== "pg-split")
+    throw new Error("DATABASE_READ_DRIVER must be pg, pg-split or native");
   return {
     port: readWholeNumber("PORT", environment.PORT, 3000),
     logLevel: environment.LOG_LEVEL ?? "info",

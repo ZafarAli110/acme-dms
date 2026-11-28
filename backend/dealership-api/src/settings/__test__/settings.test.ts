@@ -4,6 +4,7 @@ import { readSettings, requireSetting } from "../settings";
 describe("readSettings", () => {
   it("validates the rollback switch for scoped read batches", () => {
     expect(readSettings({ DATABASE_READ_DRIVER: "pg" }).databaseReadDriver).toBe("pg");
+    expect(readSettings({ DATABASE_READ_DRIVER: "pg-split" }).databaseReadDriver).toBe("pg-split");
     expect(() => readSettings({ DATABASE_READ_DRIVER: "other" })).toThrow(/DATABASE_READ_DRIVER/);
   });
   it("serves Swagger outside production only", () => {

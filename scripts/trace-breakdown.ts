@@ -42,8 +42,8 @@ export interface RequestTime {
 
 const GATEWAY = "gateway-api";
 const API = "dealership-api";
-/** node-postgres's spans for taking a connection: waiting, not a query. */
-const CONNECTION_WAIT = /^pg(-pool)?\.connect$/;
+/** Both drivers report connection acquisition separately from SQL execution. */
+const CONNECTION_WAIT = /^(pg(-pool)?\.connect|postgresql\.pool\.acquire)$/;
 
 function isDatabaseSpan(span: TraceSpan): boolean {
   return Object.keys(span.attributes ?? {}).some((key) => key.startsWith("db."));
@@ -195,7 +195,7 @@ export function report(spans: TraceSpan[], from: number, to: number): string {
   }
   lines.push(
     "",
-    `Database spans of 50 ms or more: ${slowSpans.length} (pg-pool.connect is waiting for a connection, not a query)`,
+    `Database spans of 50 ms or more: ${slowSpans.length} (pg-pool.connect / postgresql.pool.acquire are waiting for connections, not queries)`,
   );
   for (const [text, list] of [...byText].toSorted((a, b) => b[1].length - a[1].length).slice(0, 8)) {
     const mean = list.reduce((sum, value) => sum + value, 0) / list.length;

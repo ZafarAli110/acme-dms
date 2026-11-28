@@ -1,0 +1,376 @@
+{
+  "protocol": {
+    "modeOrder": ["pg", "pg-split", "native", "native", "pg-split", "pg"],
+    "replicas": 4,
+    "people": 50,
+    "offeredRequestsPerSecond": 600,
+    "warmUpSeconds": 30,
+    "measuredSeconds": 30,
+    "seed": 1179602,
+    "writesPercent": 0,
+    "totalBusinessConnectionsPerReplica": 12,
+    "saveConnectionsPerReplica": 4,
+    "controlConnectionsPerReplica": 2,
+    "readPools": {
+      "pg": {
+        "shared": 8,
+        "details": 0
+      },
+      "pgSplit": {
+        "shared": 6,
+        "details": 2
+      },
+      "native": {
+        "shared": 6,
+        "details": 2
+      }
+    },
+    "traceSamplingRatio": 0.1,
+    "profileDurationUnit": "ms; CLI whole-millisecond resolution",
+    "fingerprint": "SHA256 of all warm-up and measured request choices, excluding session cookies and cursor HMAC signatures; cursor payloads are retained",
+    "restart": "Full production-mode stack restarted before every arm; no tests or telemetry exports during measured requests",
+    "profileGroups": {
+      "detailBatch": "Mode-specific detail-batch spans starting within the measured UTC window.",
+      "detailPoolWait": "Pool checkout spans in the window whose direct parent is a measured detail-batch span.",
+      "otherPoolWait": "Other pg-pool.connect checkout spans in the window, including health checks; default pg also includes its detail reads here.",
+      "capturedSpans": "Total deduplicated exported spans before filtering the measured window; group statistics use the measured window."
+    },
+    "powerSource": "AC"
+  },
+  "versions": {
+    "node": "26.13.0",
+    "bun": "1.4.5",
+    "dotnetSdk": "11.0.100",
+    "aspire": "17.0.0",
+    "postgres": "19.0",
+    "drizzle": "1.0.0-rc.6"
+  },
+  "runs": [
+    {
+      "arm": "a1",
+      "driver": "pg",
+      "workloadSha256": "dd06a93a047e3bf5b6d26a1434f304e70fbbdf0244685d99fcb0cc4e4e2fdf05",
+      "sent": 18000,
+      "offeredRequestsPerSecond": 600,
+      "answeredWell": 18000,
+      "busy": 0,
+      "failed": 0,
+      "p50Ms": 10,
+      "p95Ms": 36,
+      "p99Ms": 251,
+      "maxMs": 624,
+      "cpuPercentOfOneCore": {
+        "postgres": {
+          "average": 107,
+          "peak": 202
+        },
+        "apiPerReplica": {
+          "average": 20,
+          "peak": 30
+        },
+        "gateway": {
+          "average": 51,
+          "peak": 54
+        }
+      },
+      "swapUsedMiB": 20262.44,
+      "profile": {
+        "arm": "a1",
+        "from": "2026-11-28T18:57:26.083Z",
+        "to": "2026-11-28T18:57:56.088Z",
+        "capturedSpans": 30215,
+        "detailBatch": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "detailPoolWait": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "otherPoolWait": {
+          "count": 3102,
+          "p50": 0,
+          "p95": 0,
+          "max": 190
+        }
+      }
+    },
+    {
+      "arm": "b1",
+      "driver": "pg-split",
+      "workloadSha256": "dd06a93a047e3bf5b6d26a1434f304e70fbbdf0244685d99fcb0cc4e4e2fdf05",
+      "sent": 18000,
+      "offeredRequestsPerSecond": 600,
+      "answeredWell": 18000,
+      "busy": 0,
+      "failed": 0,
+      "p50Ms": 9,
+      "p95Ms": 24,
+      "p99Ms": 90,
+      "maxMs": 372,
+      "cpuPercentOfOneCore": {
+        "postgres": {
+          "average": 91,
+          "peak": 120
+        },
+        "apiPerReplica": {
+          "average": 19,
+          "peak": 27
+        },
+        "gateway": {
+          "average": 49,
+          "peak": 58
+        }
+      },
+      "swapUsedMiB": 20206.44,
+      "profile": {
+        "arm": "b1",
+        "from": "2026-11-28T18:59:20.267Z",
+        "to": "2026-11-28T18:59:50.273Z",
+        "capturedSpans": 30892,
+        "detailBatch": {
+          "count": 251,
+          "p50": 2,
+          "p95": 6,
+          "max": 69
+        },
+        "detailPoolWait": {
+          "count": 251,
+          "p50": 0,
+          "p95": 0,
+          "max": 56
+        },
+        "otherPoolWait": {
+          "count": 2844,
+          "p50": 0,
+          "p95": 0,
+          "max": 89
+        }
+      }
+    },
+    {
+      "arm": "c1",
+      "driver": "native",
+      "workloadSha256": "dd06a93a047e3bf5b6d26a1434f304e70fbbdf0244685d99fcb0cc4e4e2fdf05",
+      "sent": 18000,
+      "offeredRequestsPerSecond": 600,
+      "answeredWell": 18000,
+      "busy": 0,
+      "failed": 0,
+      "p50Ms": 9,
+      "p95Ms": 23,
+      "p99Ms": 55,
+      "maxMs": 221,
+      "cpuPercentOfOneCore": {
+        "postgres": {
+          "average": 85,
+          "peak": 125
+        },
+        "apiPerReplica": {
+          "average": 20,
+          "peak": 32
+        },
+        "gateway": {
+          "average": 48,
+          "peak": 51
+        }
+      },
+      "swapUsedMiB": 20134.44,
+      "profile": {
+        "arm": "c1",
+        "from": "2026-11-28T19:01:29.630Z",
+        "to": "2026-11-28T19:01:59.631Z",
+        "capturedSpans": 31438,
+        "detailBatch": {
+          "count": 290,
+          "p50": 1,
+          "p95": 2,
+          "max": 9
+        },
+        "detailPoolWait": {
+          "count": 290,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "otherPoolWait": {
+          "count": 2740,
+          "p50": 0,
+          "p95": 0,
+          "max": 53
+        }
+      }
+    },
+    {
+      "arm": "c2",
+      "driver": "native",
+      "workloadSha256": "dd06a93a047e3bf5b6d26a1434f304e70fbbdf0244685d99fcb0cc4e4e2fdf05",
+      "sent": 18000,
+      "offeredRequestsPerSecond": 600,
+      "answeredWell": 18000,
+      "busy": 0,
+      "failed": 0,
+      "p50Ms": 9,
+      "p95Ms": 23,
+      "p99Ms": 52,
+      "maxMs": 232,
+      "cpuPercentOfOneCore": {
+        "postgres": {
+          "average": 84,
+          "peak": 152
+        },
+        "apiPerReplica": {
+          "average": 20,
+          "peak": 36
+        },
+        "gateway": {
+          "average": 49,
+          "peak": 56
+        }
+      },
+      "swapUsedMiB": 20126.44,
+      "profile": {
+        "arm": "c2",
+        "from": "2026-11-28T19:03:49.269Z",
+        "to": "2026-11-28T19:04:19.273Z",
+        "capturedSpans": 31234,
+        "detailBatch": {
+          "count": 267,
+          "p50": 1,
+          "p95": 2,
+          "max": 14
+        },
+        "detailPoolWait": {
+          "count": 267,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "otherPoolWait": {
+          "count": 2721,
+          "p50": 0,
+          "p95": 0,
+          "max": 35
+        }
+      }
+    },
+    {
+      "arm": "b2",
+      "driver": "pg-split",
+      "workloadSha256": "dd06a93a047e3bf5b6d26a1434f304e70fbbdf0244685d99fcb0cc4e4e2fdf05",
+      "sent": 18000,
+      "offeredRequestsPerSecond": 600,
+      "answeredWell": 18000,
+      "busy": 0,
+      "failed": 0,
+      "p50Ms": 9,
+      "p95Ms": 22,
+      "p99Ms": 62,
+      "maxMs": 220,
+      "cpuPercentOfOneCore": {
+        "postgres": {
+          "average": 84,
+          "peak": 122
+        },
+        "apiPerReplica": {
+          "average": 18,
+          "peak": 31
+        },
+        "gateway": {
+          "average": 48,
+          "peak": 51
+        }
+      },
+      "swapUsedMiB": 20102.44,
+      "profile": {
+        "arm": "b2",
+        "from": "2026-11-28T19:06:12.480Z",
+        "to": "2026-11-28T19:06:42.481Z",
+        "capturedSpans": 30985,
+        "detailBatch": {
+          "count": 303,
+          "p50": 2,
+          "p95": 4,
+          "max": 31
+        },
+        "detailPoolWait": {
+          "count": 303,
+          "p50": 0,
+          "p95": 0,
+          "max": 5
+        },
+        "otherPoolWait": {
+          "count": 2686,
+          "p50": 0,
+          "p95": 0,
+          "max": 51
+        }
+      }
+    },
+    {
+      "arm": "a2",
+      "driver": "pg",
+      "workloadSha256": "dd06a93a047e3bf5b6d26a1434f304e70fbbdf0244685d99fcb0cc4e4e2fdf05",
+      "sent": 18000,
+      "offeredRequestsPerSecond": 600,
+      "answeredWell": 18000,
+      "busy": 0,
+      "failed": 0,
+      "p50Ms": 9,
+      "p95Ms": 23,
+      "p99Ms": 60,
+      "maxMs": 299,
+      "cpuPercentOfOneCore": {
+        "postgres": {
+          "average": 92,
+          "peak": 170
+        },
+        "apiPerReplica": {
+          "average": 19,
+          "peak": 34
+        },
+        "gateway": {
+          "average": 48,
+          "peak": 53
+        }
+      },
+      "swapUsedMiB": 20094.44,
+      "profile": {
+        "arm": "a2",
+        "from": "2026-11-28T19:08:17.075Z",
+        "to": "2026-11-28T19:08:47.079Z",
+        "capturedSpans": 31033,
+        "detailBatch": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "detailPoolWait": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "otherPoolWait": {
+          "count": 2990,
+          "p50": 0,
+          "p95": 0,
+          "max": 24
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "One shared laptop; background applications and thermal conditions were not isolated.",
+    "Thirty-second steady-state samples at one offered rate cannot establish the throughput ceiling.",
+    "Swap allocation was recorded, not active paging; it cannot establish the cause of earlier stalls.",
+    "Only customer and part detail reads use native batches; this is not a full driver migration.",
+    "The historical unseeded ten-second-warm-up comparison changed pool allocation as well as driver mode."
+  ],
+  "integrationBaseCommit": "286568b"
+}
