@@ -12,5 +12,7 @@
     "maria": "Maria · Northwind Motors · Responsable atelier, Northside, Riverside et Westgate",
     "tom": "Tom · City Motors · Responsable atelier, Central"
   },
-  "invalidCredentials": "L'e-mail ou le mot de passe est incorrect."
+  "invalidCredentials": "L’identifiant ou le mot de passe est incorrect.",
+  "loginName": "Identifiant de connexion",
+  "loginNameHint": "Généralement votre adresse e-mail. Utilisez l’identifiant fourni avec votre compte."
 }
