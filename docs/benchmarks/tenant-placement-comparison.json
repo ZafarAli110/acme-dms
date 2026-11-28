@@ -102,6 +102,7 @@
     "feature-1 and feature-2 were intermediate validation builds before the final HTTP cache-fencing guard. feature-final measures the final runtime source fingerprint.",
     "Old baseline binaries ran against the same additively expanded identity schema; no tenant business data was moved.",
     "The first feature run showed pool-wait spikes. Sampled catalog requests were at most 3 ms; request-to-first-pool-span p95 was 1 ms. These observations do not establish the spikes' cause.",
-    "Native driver and dedicated-database capacity were not benchmarked; two-database correctness is covered by the integration suites."
+    "Native driver and dedicated-database capacity were not benchmarked; two-database correctness is covered by the integration suites.",
+    "These sequential runs preceded the company-scoped contact-email/login-name follow-up. Final publication performance verification is recorded separately."
   ]
 }

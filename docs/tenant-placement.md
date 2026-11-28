@@ -4,6 +4,24 @@ A dealer group is a tenant. Locations remain inside that tenant. Shared identity
 services keep their existing ownership and dealer filters. The dealership service can serve shared and dedicated
 databases in the same deployment. The existing Northwind and City dealers remain on `shared`; no data is moved.
 
+## Company-bound login accounts
+
+Each user has one required dealer foreign key. `login_name` is globally unique after database normalization; contact
+email is normalized and unique within its dealer, not across companies. Email and login identity are separate fields.
+The existing token/session wire field remains `email` for compatibility, but carries the login name and accepts
+non-email names. Existing active accounts keep their email login; deleted historical names get account-specific aliases.
+
+Registration assigns an explicit unique login name, normally the email when available. The database supplies a unique
+fallback for infrastructure-created accounts. Duplicate contact emails use distinct assigned login names. Authentication
+looks up that name only and never tries passwords across companies. User/dealer IDs in the signed token remain the
+access identity; contact email is display/communication data. Login names are normalized case/space insensitively by
+the database and cannot be reused by another account while the old row exists.
+
+The shared login page labels the field Login name and supports an optional `?login=` account link. That hint fills a
+name only and grants no access. No subdomains, company picker, cross-company switcher or passwordless link is introduced.
+Rolling back the account migration requires resolving any contact-email duplicates before restoring the old global
+email index. Do not delete accounts automatically to make rollback succeed.
+
 ## Catalog and trust
 
 Identity owns `dealers.database_profile`, `placement_revision` and `placement_state` (`ready`, `moving`, `suspended`).

@@ -236,13 +236,15 @@ acme-dms/
 
 A dealer group is one company and one tenant; its rooftops are locations within that company. Each user account
 belongs to one dealer company. There is no cross-company dealership chooser or switcher. Login uses shared identity:
-email is currently globally unique, identity authenticates the account, and its signed token fixes `dealer_id`.
+each account has a globally unique login name, usually its email address. Contact email is unique within a company
+and may repeat across companies. Identity authenticates the specified login name, and its signed token fixes `dealer_id`.
 The browser carries a session cookie; the gateway forwards the server-held token. A client cannot select a dealer
 with a request header, query parameter or body. `x-location-id` selects only a location granted by that token.
 
-If separate companies need accounts with the same email address, company identity must be established before login
-(for example by company URL or code), with company-scoped email uniqueness. That is a separate login-contract change;
-this release preserves the existing company-bound account model.
+Registration binds each account to its company and assigns a unique login name. Existing accounts retain their email
+as their login name. If contact email is shared by accounts at different companies, they receive different login names;
+passwords are checked for the specified account only. One common sign-in URL is sufficient. An optional
+`/sign-in?login=<login-name>` link fills the name, never the password or permissions. No subdomain is required.
 
 Identity owns the placement catalog, and dealership APIs/workers resolve profile references against server-controlled
 configuration. Existing Northwind and City data remains on `shared`; dedicated placement does not remove dealer or

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128203030_TenantPlacement";
+    public override string LastMigrationId => "20261128215802_CompanyScopedAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -312,6 +312,30 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_deleted");
 
+                b.Property<string>("LoginName")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("login_name")
+                    .HasDefaultValueSql("uuidv7()::text");
+
+                b.Property<string>("NormalizedEmail")
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("normalized_email")
+                    .HasComputedColumnSql("lower(btrim(email))", true);
+
+                b.Property<string>("NormalizedLoginName")
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("normalized_login_name")
+                    .HasComputedColumnSql("lower(btrim(login_name))", true);
+
                 b.Property<string>("PasswordHash")
                     .IsRequired()
                     .HasColumnType("text")
@@ -334,14 +358,20 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DefaultLocationId")
                     .HasDatabaseName("ix_users_default_location_id");
 
-                b.HasIndex("Email")
+                b.HasIndex("NormalizedLoginName")
                     .IsUnique()
-                    .HasDatabaseName("ix_users_email")
+                    .HasDatabaseName("ix_users_normalized_login_name");
+
+                b.HasIndex("DealerId", "NormalizedEmail")
+                    .IsUnique()
+                    .HasDatabaseName("ix_users_dealer_id_normalized_email")
                     .HasFilter("NOT is_deleted");
 
                 b.ToTable("users", t =>
                     {
                         t.HasCheckConstraint("ck_users_deleted", "is_deleted = (deleted_at IS NOT NULL) AND is_deleted = (deleted_by IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_users_login_name", "length(btrim(login_name)) > 0");
                     });
             });
 

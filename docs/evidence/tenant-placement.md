@@ -25,7 +25,7 @@ databases explicitly. Dedicated profile provisioning/data cutover is an operatio
 - Dealership: 359 tests across 70 files pass, including real two-database routing, RLS/location checks, owner searches,
   native read batches, source mismatches, revision fences, cancellation, message inbox/outcomes, idempotency, exports,
   signed downloads, pool lifecycle and cache-fencing HTTP regression tests.
-- Identity: all 70 tests pass, including real HTTP service-key enforcement, transactional defaults, concurrency and
+- Identity: all 75 tests pass, including real HTTP service-key enforcement, transactional defaults, concurrency and
   database constraints. .NET solution build: zero warnings and errors.
 - Browser: all 55 pass in local production mode. An initial 54/55 run exposed a test racing two sort clicks; waiting
   for ascending navigation/state before the descending click fixed the test. No product UI code changed.
@@ -52,3 +52,15 @@ Catalog leases expire after five seconds and never survive failed refreshes. Fen
 in-flight work; stopping processes or database-level credentials establishes a hard cutover fence. All API/consumer/
 worker binaries must support placement before dedicated activation. Runtime owner paths retain their existing role
 capabilities. [The runbook](../tenant-placement.md) covers service keys, profiles, migrations and controlled cutover.
+
+## Company account follow-up
+
+Contact email may repeat across companies. Login names are globally unique, while normalized contact email is unique
+within its dealer. The migration preserves active email-based login names and assigns distinct historical aliases to
+deleted accounts. Tests cover cross-company shared contact email, globally unique normalized login names, per-company
+normalized email constraints, required dealer ownership and migration from the previous schema.
+
+The shared sign-in page now labels the identifier Login name, explains the usual email format, and accepts a `?login=`
+prefill that supplies neither password nor permissions. The two focused browser tests pass. English and French were
+visually inspected at 1440×900 and 1024×768, including the lower content after scrolling: labels/helper text wrap, the
+form controls remain reachable, and no horizontal spill or overlapping controls was observed.
