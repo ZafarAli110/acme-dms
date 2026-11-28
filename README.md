@@ -230,6 +230,32 @@ acme-dms/
   scripts/                helper scripts (see "Look around a running system")
 ```
 
+## Tenant placement and login
+
+A dealer group is one company and one tenant; its rooftops are locations within that company. Each user account
+belongs to one dealer company. There is no cross-company dealership chooser or switcher. Login uses shared identity:
+each account has a globally unique login name, usually its email address. Contact email is communication data and may repeat within or across companies. Identity authenticates the specified login name, and its signed token fixes `dealer_id`.
+The browser carries a session cookie; the gateway forwards the server-held token. A client cannot select a dealer
+with a request header, query parameter or body. `x-location-id` selects only a location granted by that token.
+
+Registration binds each account to its company and assigns a unique login name. Existing accounts retain their email
+as their login name. If contact email is shared by accounts at different companies, they receive different login names;
+passwords are checked for the specified account only. One common sign-in URL is sufficient. An optional
+`/sign-in?login=<login-name>` link fills the name, never the password or permissions. No subdomain is required.
+
+Identity owns the placement catalog, and dealership APIs/workers resolve profile references against server-controlled
+configuration. Existing Northwind and City data remains on `shared`; dedicated placement does not remove dealer or
+location filters. Identity, sessions and documents remain shared under their existing service ownership. Authenticated
+requests validate placement before handlers and caches, and cached business values include the placement revision.
+
+Aspire supplies a private catalog service key automatically. Deployments set matching `TenantCatalog__ServiceKey`
+(identity) and `TENANT_CATALOG_KEY` (dealership APIs/workers). `TENANT_DATABASE_PROFILES` optionally supplies named
+connection strings through deployment secrets. Active pool sets share a bounded connection budget; they are not
+allocated once per dealer. Dedicated databases are provisioned/migrated explicitly and activated with a fenced cutover.
+
+See [tenant configuration and cutover](docs/tenant-placement.md). Branch-specific exercise and query/filter behavior
+is preserved; these changes do not copy final's completed export exercise into an earlier lab.
+
 ## Setup
 
 Once: open a terminal, get the code, run the setup script, check. The script installs everything Acme DMS needs and skips
