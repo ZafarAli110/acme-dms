@@ -4,7 +4,7 @@ name: windows-setup
 # formats, lints and typechecks every project and runs the tests that need no database, on Windows. It catches a
 # setup step that breaks, a tool that moved, and code that only works on macOS or Linux (paths, file-name case).
 # GitHub's Windows machines already have Git, the GitHub CLI and Docker (Windows containers), so setup skips those;
-# Node 26 (through fnm), Bun, the .NET 10 SDK, the Aspire CLI and `bun install` run for real. The handler tests need
+# Node 26 (through fnm), Bun, the .NET 11 SDK, the Aspire CLI and `bun install` run for real. The handler tests need
 # Linux containers for Postgres and run in ci.yml.
 on:
   workflow_dispatch:

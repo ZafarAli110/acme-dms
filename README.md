@@ -12,9 +12,9 @@ dealers from the same databases; each dealer has one or more locations ("rooftop
 
 | Service          | Stack   |
 | ---------------- | ------- |
-| `identity-api`   | .NET 10 |
+| `identity-api`   | .NET 11 |
 | `dealership-api` | NestJS  |
-| `document-api`   | .NET 10 |
+| `document-api`   | .NET 11 |
 | `gateway-api`    | YARP    |
 | `web`            | React   |
 
@@ -22,7 +22,7 @@ Postgres and RabbitMQ run in Docker. Aspire runs everything locally.
 
 ## Getting started
 
-Prerequisites: Git, the GitHub CLI, Node.js 26 (`bun run dev` checks it), Bun, .NET 10 SDK, Docker Desktop, Aspire CLI.
+Prerequisites: Git, the GitHub CLI, Node.js 26 (`bun run dev` checks it), Bun, .NET 11 SDK, Docker Desktop, Aspire CLI.
 `./setup.sh` (macOS) or `.\setup.ps1` (Windows, as administrator) installs them.
 For lab 10's pull requests, once: `gh auth login`.
 
@@ -74,3 +74,7 @@ Demo users, all with the password `Acme123!`:
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+PostgreSQL 19 uses a new data volume; restore older data through a logical dump/restore. Existing PostgreSQL 18 volumes are retained.
+
+This refresh uses the approved one-time seven-day release-age exception; `bunfig.toml` retains the normal seven-day rule for future updates.
