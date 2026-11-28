@@ -2,6 +2,7 @@ import { cp, rm } from "node:fs/promises";
 
 // Bundles our own code (including `#layer/...` subpath imports) and leaves npm packages as runtime imports for Node.
 const watch = process.argv.includes("--watch");
+const MIGRATIONS_DIRECTORY = "persistence/migrations/drizzle";
 /** The product version, from the root package.json: the one place it is set for every service. */
 const { version } = (await Bun.file(new URL("../../../package.json", import.meta.url)).json()) as { version: string };
 
@@ -30,7 +31,7 @@ async function buildAsync(): Promise<boolean> {
   // The SQL migrations travel with the bundle: the service applies them at startup from dist/migrations.
   // Cleared first: a migration from an earlier build (another branch, an older folder layout) must not be left beside these.
   await rm("dist/migrations", { recursive: true, force: true });
-  await cp("src/persistence/migrations/drizzle", "dist/migrations", { recursive: true });
+  await cp(`src/${MIGRATIONS_DIRECTORY}`, "dist/migrations", { recursive: true });
   for (const log of result.logs) {
     console.error(log);
   }
@@ -40,9 +41,20 @@ async function buildAsync(): Promise<boolean> {
 
 const ok = await buildAsync();
 if (watch) {
-  const { watch: watchFiles } = await import("node:fs");
+  const { watch: watchFiles, statSync } = await import("node:fs");
+  let migrationsChangedAt = statSync(`src/${MIGRATIONS_DIRECTORY}`).mtimeMs;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  watchFiles("src", { recursive: true }, () => {
+  watchFiles("src", { recursive: true }, (_event, filename) => {
+    // On macOS, copying the migrations emits rename events for the unchanged source directory. Rebuilding on those
+    // events copies it again forever. Real additions/removals change its mtime; changes to files below it still pass.
+    const changedPath = filename?.toString().replaceAll("\\", "/");
+    if (changedPath?.startsWith(MIGRATIONS_DIRECTORY)) {
+      const changedAt = statSync(`src/${MIGRATIONS_DIRECTORY}`).mtimeMs;
+      if (changedPath === MIGRATIONS_DIRECTORY && changedAt === migrationsChangedAt) {
+        return;
+      }
+      migrationsChangedAt = changedAt;
+    }
     clearTimeout(timer);
     timer = setTimeout(() => void buildAsync(), 100);
   });
