@@ -13,7 +13,7 @@ namespace Acme.Documents.Tests;
 [TestClass]
 public static class TestPostgres
 {
-    private const string Image = "postgres:18.3";
+    private const string Image = "postgres:19.0";
     private const string Template = "documents_template";
 
     private static PostgreSqlContainer? _container;
