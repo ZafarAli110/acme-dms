@@ -25,7 +25,7 @@ export type CertificateCheck = { trusted: true } | { trusted: false; message: st
  */
 export const NO_DOTNET_MESSAGE = [
   "The .NET SDK (`dotnet`) was not found, and the DMS needs it: it runs the .NET services, and its development",
-  "certificate serves the DMS over HTTPS on this machine. Run the setup again (README, Setup), or install the .NET 10 SDK",
+  "certificate serves the DMS over HTTPS on this machine. Run the setup again (README, Setup), or install the .NET 11 SDK",
   "from https://dotnet.microsoft.com/download, open a new terminal, then start again.",
 ].join("\n");
 

@@ -1,6 +1,6 @@
 # Acme DMS
 
-A dealership management system: identity-api and document-api (.NET 10), dealership-api (NestJS), a YARP gateway and a
+A dealership management system: identity-api and document-api (.NET 11), dealership-api (NestJS), a YARP gateway and a
 React web app, run together by Aspire. `README.md` explains the business, the demo users and every command.
 
 ## Rules that apply to every change

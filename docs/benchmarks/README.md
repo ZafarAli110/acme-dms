@@ -88,6 +88,61 @@ The 20,000 to 100,000 target is not reached by more of the same servers alone. W
 Above 1,000 a second on macOS the gateway's process dies when its listen queue overflows (a .NET-on-macOS fault): the
 load test keeps at most 512 connections, and 1,200 a second is not a valid run here.
 
+## Dependency refresh (28 Nov 2026)
+
+The refresh moves to .NET 11 (SDK 11.0.100), Aspire 17.0.0, PostgreSQL 19.0, Drizzle ORM and Kit 1.0.0-rc.6,
+NestJS 12.6.3, Nx 24.1.0 and Bun 1.4.5, with the other npm and NuGet packages updated to their latest stable releases. Drizzle
+stays on the requested release-candidate channel. The user approved a **one-time release-age exception for this
+refresh**; `bunfig.toml` still requires seven days for future resolutions.
+
+Both versions ran on the same laptop, **on battery**, with four API replicas and the same bulk seed data. The baseline
+had 2,261,097 customers across all locations and 60,125 parts; the final runs had 2,261,107 customers and 60,132 parts
+because browser verification had added small synthetic fixtures. The PostgreSQL 18 databases and roles were logically
+dumped,
+restored into the separate PostgreSQL 19 volume, and analyzed before the final runs. The old volume and logical backup
+were retained. Each run sent 800 requests a second for 30 seconds after a 10-second warm-up, straight to the gateway.
+The upgrade includes all package and runtime changes together, so these measurements cannot isolate PostgreSQL's,
+.NET's or any individual package's contribution.
+
+| Stack                 | Run | Requests | Failed | p95 ms | p99 ms | Postgres average CPU | Gateway average CPU |
+| --------------------- | --- | -------- | ------ | ------ | ------ | -------------------- | ------------------- |
+| Before refresh        | 1   | 24,000   | 0      | 115    | 603    | 151%                 | 82%                 |
+| Before refresh        | 2   | 24,000   | 0      | 594    | 1,079  | 240%                 | 77%                 |
+| Final refreshed stack | 1   | 24,000   | 0      | 68     | 216    | 166%                 | 65%                 |
+| Final refreshed stack | 2   | 24,000   | 0      | 53     | 169    | 150%                 | 64%                 |
+
+**Observed tail latency improved, but a higher throughput ceiling is not demonstrated.** Both stacks sustained the
+offered 800 requests a second with no failures in the measured windows. The final runs had lower p95 and p99 latency
+and lower gateway CPU. PostgreSQL CPU varied across the runs. Battery power, thermal state, the small fixture
+difference and shared-machine contention prevent attributing the improvement to an individual upgrade or treating
+these two runs as a controlled performance proof. These figures do not replace the earlier mains-powered results.
+Repeat on mains power with the database and load generator on separate machines before claiming a capacity gain.
+Telemetry also recorded sampled 503 responses during the excluded cold warm-up; the zero-failure
+figures above apply to the measured windows, not to every request sent during startup.
+
+Updating Drizzle alone does not enable its new batch, pipeline or parallel APIs: those belong to the new
+`drizzle-orm/postgres` driver. Acme still uses `drizzle-orm/node-postgres` and its existing request-scoped transactions,
+row-level security, separate read/write pools, cancellation and export cursors. A driver migration needs its own
+compatibility and performance validation; parallel queries must retain the correct dealer and location context on
+every connection. See [Drizzle's batch API](https://orm.drizzle.team/docs/batch-api).
+
+Validation of the refreshed dependencies: all 23 fast-gate tasks passed without cached results, the script/hook tests
+passed (37 tests), all 53 browser tests passed on the final Bun 1.4.5 stack, and frozen-lockfile installation succeeded.
+All 18 production-like resources were healthy; live checks as Sam, Rita at Westgate and Tom confirmed customer-list
+access and cross-location/cross-dealer 404 responses. Both npm and NuGet audits reported no known
+vulnerabilities. A `glob` 14.0.6 override removes the two moderate advisories inherited through Testcontainers' archive
+dependencies; archive glob expansion and exclusions were checked against the upgraded dependency. Nx's shared inputs
+now include runtime pins, the root package manifest, the .NET SDK, central build/package properties and tool manifest,
+so central upgrades invalidate its cache.
+The root-wide `bun fmt --check .` still flags the two **unchanged** prototype HTML files under
+`docs/prototypes/ACME-129/`; affected-project and changed-file formatting checks pass.
+
+The development startup and individual .NET rebuild were also exercised. A macOS source-watch feedback loop was
+found: copying migrations emits rename notifications for the unchanged source directory. The watcher now ignores
+those directory notifications unless its modification time changes. A live probe verified that actual source edits
+and migration-directory additions/removals each rebuild once, without continuous rebuilds. The development stack then
+reported all 15 resources healthy and passed the dealer/location isolation smoke checks.
+
 ## How to measure
 
 ```bash

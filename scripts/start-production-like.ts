@@ -28,16 +28,26 @@ if (loadTest) {
   );
 }
 
-// `aspire run` builds the AppHost in Release (Configuration below) and then starts its Debug build (Aspire CLI 13.6.4):
-// build that one first, so the AppHost that runs is the one in the code. The services' own Release builds come from
-// the Release build of the AppHost (ReleaseBuild in AppHost.cs).
-const debugAppHost = Bun.spawnSync(["dotnet", "build", "apphost/Acme.AppHost", "-c", "Debug", "--nologo", "-v", "q"], {
+// Aspire 17 registers .NET resources by path, so an AppHost build no longer builds its services. Build the solution
+// explicitly: the fixed-port production-like resources below run these Release assemblies.
+const build = Bun.spawnSync(["dotnet", "build", "AcmeDms.slnx", "-c", "Release", "--nologo", "-v", "q"], {
   stdout: "inherit",
   stderr: "inherit",
 });
-if (debugAppHost.exitCode !== 0) {
+if (build.exitCode !== 0) {
+  console.error("Building the solution failed; see above.");
+  process.exit(build.exitCode);
+}
+
+// The CLI runs the AppHost's default (Debug) configuration. Its production-like resources still point at the
+// service Release assemblies built above; prepare the AppHost in that default configuration too.
+const appHostBuild = Bun.spawnSync(["dotnet", "build", "apphost/Acme.AppHost", "-c", "Debug", "--nologo", "-v", "q"], {
+  stdout: "inherit",
+  stderr: "inherit",
+});
+if (appHostBuild.exitCode !== 0) {
   console.error("Building the AppHost failed; see above.");
-  process.exit(1);
+  process.exit(appHostBuild.exitCode);
 }
 
 const appHost = Bun.spawn(["aspire", "run"], {
@@ -49,7 +59,7 @@ const appHost = Bun.spawn(["aspire", "run"], {
     ACME_PRODUCTION_LIKE: "1",
     DEALERSHIP_API_INSTANCES: process.env["DEALERSHIP_API_INSTANCES"] ?? String(PRODUCTION_LIKE_INSTANCES),
     ...(loadTest ? { ACME_LOAD_TEST: "1" } : {}),
-    // MSBuild reads it like -c Release, for the AppHost and the projects it builds.
+    // Keep any builds launched by Aspire in Release as well.
     Configuration: "Release",
   },
 });

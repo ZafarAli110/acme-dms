@@ -88,9 +88,9 @@ public sealed class DocumentStatusGuardTests
         var documentId = await TestDocuments.UploadPhotoAsync(database, TestContext.CancellationToken);
         await using var context = database.CreateContext(dealerId: null);
 
-        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => context.Database.ExecuteSqlInterpolatedAsync(
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => context.Database.ExecuteSqlAsync(
             $"update documents set status = 'Lost' where id = {documentId}", TestContext.CancellationToken));
-        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => context.Database.ExecuteSqlInterpolatedAsync(
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => context.Database.ExecuteSqlAsync(
             $"update documents set status = 'Failed', processed_at = now() where id = {documentId}", TestContext.CancellationToken));
     }
 

@@ -1,6 +1,10 @@
 // Acme DMS local environment. `aspire run` starts everything below and prints the dashboard URL.
 var builder = DistributedApplication.CreateBuilder(args);
 
+const string IdentityProject = "../../backend/identity-api/src/Acme.Identity.Service/Acme.Identity.Service.csproj";
+const string DocumentsProject = "../../backend/document-api/src/Acme.Documents.Service/Acme.Documents.Service.csproj";
+const string GatewayProject = "../../backend/gateway-api/src/Acme.Gateway.Service/Acme.Gateway.Service.csproj";
+
 // Development-only credentials, deliberately simple and fixed so people and tools can connect (see README).
 var username = builder.AddParameter("dev-username", "acme");
 var password = builder.AddParameter("dev-password", "acme", secret: true);
@@ -10,8 +14,10 @@ var password = builder.AddParameter("dev-password", "acme", secret: true);
 // their own. Postgres allows 100 by default.
 // pg_stat_statements: Postgres's own record of which statements took its time (`bun run sql:top`). Loaded at start, so
 // it is an argument here; managed Postgres (Azure, RDS, Cloud SQL) offers the same extension.
+// A new major version gets its own volume; PostgreSQL 18 data must be dumped/restored, never opened by 19.
 var postgres = builder.AddPostgres("postgres", username, password)
-    .WithDataVolume()
+    .WithImageTag("19.0")
+    .WithDataVolume("acme-dms-postgres19-data")
     .WithArgs("-c", "max_connections=300")
     .WithArgs("-c", "shared_preload_libraries=pg_stat_statements")
     .WithArgs("-c", "pg_stat_statements.track=top");
@@ -46,11 +52,11 @@ var productionLike = builder.Configuration["ACME_PRODUCTION_LIKE"] == "1";
 // comes from many addresses and these limits are what stop one of them flooding the rest.
 var loadTest = productionLike && builder.Configuration["ACME_LOAD_TEST"] == "1";
 
-// Services. The .NET ones run as projects in `bun run dev` (Debug, `bun run rebuild` after a change) and as their Release
-// build in `bun run start:prod` (ReleaseBuild, at the end of this file).
+// Services. Aspire manages the .NET projects in `bun run dev` (`bun run rebuild` after a change). Production-like
+// mode runs their Release assemblies on fixed ports (ReleaseBuild, at the end of this file).
 IResourceBuilder<IResourceWithServiceDiscovery> identityApi = productionLike
-    ? IdentityApi(ReleaseBuild<Projects.Acme_Identity_Service>("identity-api", port: 5270))
-    : IdentityApi(builder.AddProject<Projects.Acme_Identity_Service>("identity-api"));
+    ? IdentityApi(ReleaseBuild("identity-api", IdentityProject, port: 5270))
+    : IdentityApi(builder.AddDotnetProject("identity-api", IdentityProject));
 
 IResourceBuilder<T> IdentityApi<T>(IResourceBuilder<T> service)
     where T : IResourceWithServiceDiscovery, IResourceWithEnvironment, IResourceWithWaitSupport
@@ -68,8 +74,8 @@ IResourceBuilder<T> IdentityApi<T>(IResourceBuilder<T> service)
 }
 
 IResourceBuilder<IResourceWithServiceDiscovery> documentApi = productionLike
-    ? DocumentApi(ReleaseBuild<Projects.Acme_Documents_Service>("document-api", port: 5280))
-    : DocumentApi(builder.AddProject<Projects.Acme_Documents_Service>("document-api"));
+    ? DocumentApi(ReleaseBuild("document-api", DocumentsProject, port: 5280))
+    : DocumentApi(builder.AddDotnetProject("document-api", DocumentsProject));
 
 IResourceBuilder<T> DocumentApi<T>(IResourceBuilder<T> service)
     where T : IResourceWithServiceDiscovery, IResourceWithEnvironment, IResourceWithWaitSupport =>
@@ -138,8 +144,8 @@ builder.AddExecutable("export-worker", "bun", "../../backend/dealership-api", "r
 
 // The single entry point for the web app: /api/<service>/... is routed to that service with the prefix removed.
 IResourceBuilder<IResourceWithServiceDiscovery> gateway = productionLike
-    ? GatewayApi(ReleaseBuild<Projects.Acme_Gateway_Service>("gateway-api", port: 5200))
-    : GatewayApi(builder.AddProject<Projects.Acme_Gateway_Service>("gateway-api"));
+    ? GatewayApi(ReleaseBuild("gateway-api", GatewayProject, port: 5200))
+    : GatewayApi(builder.AddDotnetProject("gateway-api", GatewayProject));
 
 IResourceBuilder<T> GatewayApi<T>(IResourceBuilder<T> service)
     where T : IResourceWithServiceDiscovery, IResourceWithEnvironment, IResourceWithWaitSupport
@@ -218,20 +224,16 @@ if (productionLike)
 
 await builder.Build().RunAsync();
 
-// A .NET service's Release build, run as it is (`dotnet <its assembly>`), for `bun run start:prod`. Not as a project:
-// Aspire starts a project in the AppHost's own build configuration, and `aspire run` starts the AppHost's Debug build
-// even after building it in Release (Aspire CLI 13.6.4), so a project would run in Debug however start:prod built it.
-// start:prod builds in Release (Configuration=Release), and the AppHost's references compile every service with it.
-// Like a project here: the port and environment its launch profile gives it (Properties/launchSettings.json), its
-// traces and logs sent to the dashboard, and other resources reach it by name.
-IResourceBuilder<ReleaseBuildResource> ReleaseBuild<TProject>(string name, int port, bool proxied = false)
-    where TProject : IProjectMetadata, new()
+// Production-like services run their Release assemblies on fixed ports without Aspire's development proxies.
+// scripts/start-production-like.ts builds the solution before starting the AppHost; AddDotnetProject builds the
+// development resources itself, without project references or generated Projects.* metadata.
+IResourceBuilder<ReleaseBuildResource> ReleaseBuild(string name, string projectPath, int port, bool proxied = false)
 {
-    var project = new TProject().ProjectPath;
+    var project = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, projectPath));
     var directory = Path.GetDirectoryName(project)!;
-    var assembly = Path.Combine(directory, "bin", "Release", "net10.0", $"{Path.GetFileNameWithoutExtension(project)}.dll");
+    var assembly = Path.Combine(directory, "bin", "Release", "net11.0", $"{Path.GetFileNameWithoutExtension(project)}.dll");
     var resource = builder.AddResource(new ReleaseBuildResource(name, directory)).WithArgs(assembly);
-    // Only start:prod runs a Release build: no proxy in front of it (see dealership-api above), on localhost (an IPv4
+    // The production-like assembly runs without a proxy (see dealership-api above), on localhost (an IPv4
     // and an IPv6 socket). On macOS, a connection its client gave up on while it waited in the listen queue (128 deep)
     // makes .NET's accept throw, unhandled ("The supplied SocketAddress is an invalid size for the IPEndPoint"), and the
     // service exits; Linux, where production runs, does not. `bun run load-test` therefore keeps at most 512

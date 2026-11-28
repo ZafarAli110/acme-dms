@@ -203,10 +203,10 @@ web (React) ──► gateway-api ─┼─► dealership-api (NestJS) ── Po
 
 | Service          | Language            | Owns                                                                                          |
 | ---------------- | ------------------- | --------------------------------------------------------------------------------------------- |
-| `identity-api`   | C# (.NET 10)        | dealers, locations, users, roles; issues access tokens (JWT)                                  |
+| `identity-api`   | C# (.NET 11)        | dealers, locations, users, roles; issues access tokens (JWT)                                  |
 | `dealership-api` | TypeScript (NestJS) | parts catalogue, stock and other dealership data                                              |
 | `export-worker`  | TypeScript (NestJS) | runs the exports dealership-api queues; no HTTP, same codebase                                |
-| `document-api`   | C# (.NET 10)        | photos and files, image processing                                                            |
+| `document-api`   | C# (.NET 11)        | photos and files, image processing                                                            |
 | `gateway-api`    | C# (YARP)           | the only entry point: `/api/<service>/...` goes to that service; keeps the browsers' sign-ins |
 | `web`            | TypeScript (React)  | the dealership UI; talks only to the gateway                                                  |
 
@@ -290,10 +290,10 @@ What it installs:
 | Git                                                   | recent  | `git --version`    |
 | GitHub CLI (`gh`)                                     | recent  | `gh --version`     |
 | Node.js, through [fnm](https://github.com/Schniz/fnm) | 26      | `node -v`          |
-| Bun                                                   | 1.4.4+  | `bun -v`           |
-| .NET SDK (the SDK, not just the runtime)              | 10      | `dotnet --version` |
+| Bun                                                   | 1.4.5+  | `bun -v`           |
+| .NET SDK (the SDK, not just the runtime)              | 11      | `dotnet --version` |
 | Docker Desktop                                        | current | `docker info`      |
-| Aspire CLI                                            | 13.6    | `aspire --version` |
+| Aspire CLI                                            | 17.0    | `aspire --version` |
 
 **Node.js comes through fnm, so a Node you already have is not touched.** Inside this folder fnm switches to the Node in
 `.nvmrc` (26, the current LTS) on its own; everywhere else you keep the version you had. The script checks this at
@@ -362,6 +362,22 @@ One Postgres server holds every service's database, all with that login:
 
 Its address is the `postgres` resource in the dashboard. `bun run reset` leaves `identity` and `gateway` alone, so you
 stay signed in.
+
+### PostgreSQL 19 upgrade
+
+For an existing checkout, update Bun with `bun upgrade`, update the Aspire CLI with `aspire update --self`, and install
+the .NET 11 SDK before starting this branch. Open a new terminal after changing SDK paths, then run `bun install --frozen-lockfile`.
+
+The AppHost and all integration-test containers use `postgres:19.0`. Local data is kept in the named Docker volume
+`acme-dms-postgres19-data`, separate from the old PostgreSQL 18 volumes. A fresh volume gets the usual demo seed.
+The old volume is retained; changing an image tag does not migrate its contents.
+
+To keep existing data, stop writes and take a logical backup of all four databases and their roles from PostgreSQL 18
+before switching versions. Restore it into an empty PostgreSQL 19 instance using the new volume **before starting
+Acme's services**, then run `ANALYZE` in each database. Keep the backup and old volume until verification passes.
+A dump/restore rebuilds the search indexes and recomputes stored generated search vectors. For `pg_upgrade`, review
+PostgreSQL 19's locale-dependent full-text, trigram and phonetic-search changes and rebuild/recompute affected values.
+See the [PostgreSQL 19 upgrade notes](https://www.postgresql.org/docs/19/release-19.html).
 
 **Swagger** (in development only): every service has Swagger UI at `/swagger` on its own URL. Click the service's URL in
 the dashboard and add `/swagger`. Get a token with `POST /v1/tokens` on identity-api, then use **Authorize**.
