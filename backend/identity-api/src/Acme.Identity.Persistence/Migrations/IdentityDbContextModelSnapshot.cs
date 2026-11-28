@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128215802_CompanyScopedAccounts";
+    public override string LastMigrationId => "20261128225031_AllowSharedContactEmail";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -363,7 +363,6 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_users_normalized_login_name");
 
                 b.HasIndex("DealerId", "NormalizedEmail")
-                    .IsUnique()
                     .HasDatabaseName("ix_users_dealer_id_normalized_email")
                     .HasFilter("NOT is_deleted");
 

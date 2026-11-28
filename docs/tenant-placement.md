@@ -7,7 +7,7 @@ databases in the same deployment. The existing Northwind and City dealers remain
 ## Company-bound login accounts
 
 Each user has one required dealer foreign key. `login_name` is globally unique after database normalization; contact
-email is normalized and unique within its dealer, not across companies. Email and login identity are separate fields.
+email is normalized for lookup but may repeat within or across companies. Email and login identity are separate fields.
 The existing token/session wire field remains `email` for compatibility, but carries the login name and accepts
 non-email names. Existing active accounts keep their email login; deleted historical names get account-specific aliases.
 

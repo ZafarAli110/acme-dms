@@ -125,8 +125,8 @@ lab harness and export-exercise differences; old feature/spike branches remain o
 
 The user clarified that emails can repeat across separate companies, rejected a cross-company switcher, and rejected
 subdomains as the primary solution. Official Salesforce/Auth0/Microsoft/Slack documentation was reviewed. The selected
-model separates global login names from tenant-scoped contact email: one account/one dealer, one shared login URL,
-normalized database constraints, and explicit account authentication. Existing email logins are backfilled unchanged;
+model separates global login names from non-unique contact email: one account/one dealer, one shared login URL,
+normalized login-name database constraints, and explicit account authentication. Existing email logins are backfilled unchanged;
 non-email login names and optional sign-in-name links handle duplicate contact-email cases. No company URL flow was
 implemented. Registration/authorization uses the dealer FK and token IDs, never contact email as authority.
 

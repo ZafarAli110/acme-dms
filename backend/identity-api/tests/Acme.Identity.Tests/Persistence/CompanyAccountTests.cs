@@ -34,11 +34,12 @@ public sealed class CompanyAccountTests
     }
 
     [TestMethod]
-    public async Task Email_IsUniqueWithinTheCompany_CaseAndSpaceInsensitive()
+    public async Task ContactEmail_MayBeSharedWithinACompany_WhenLoginNamesAreDifferent()
     {
         await using var database = await DemoDatabase.CreateAsync(TestContext.CancellationToken);
         database.Users.Add(new User { DealerId = DemoData.NorthwindMotors, Email = " SAM@NORTHWIND.TEST ", LoginName = "a-new-login", DisplayName = "Duplicate", PasswordHash = "unused" });
-        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.CancellationToken));
+        await database.SaveChangesAsync(TestContext.CancellationToken);
+        Assert.AreEqual(2, await database.Users.CountAsync(user => user.NormalizedEmail == "sam@northwind.test", TestContext.CancellationToken));
     }
 
     [TestMethod]

@@ -236,8 +236,7 @@ acme-dms/
 
 A dealer group is one company and one tenant; its rooftops are locations within that company. Each user account
 belongs to one dealer company. There is no cross-company dealership chooser or switcher. Login uses shared identity:
-each account has a globally unique login name, usually its email address. Contact email is unique within a company
-and may repeat across companies. Identity authenticates the specified login name, and its signed token fixes `dealer_id`.
+each account has a globally unique login name, usually its email address. Contact email is communication data and may repeat within or across companies. Identity authenticates the specified login name, and its signed token fixes `dealer_id`.
 The browser carries a session cookie; the gateway forwards the server-held token. A client cannot select a dealer
 with a request header, query parameter or body. `x-location-id` selects only a location granted by that token.
 

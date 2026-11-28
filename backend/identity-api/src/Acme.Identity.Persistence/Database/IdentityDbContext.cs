@@ -73,7 +73,7 @@ public sealed class IdentityDbContext : DbContext
             user.Property(u => u.NormalizedEmail).HasMaxLength(320).HasComputedColumnSql("lower(btrim(email))", stored: true);
             user.HasIndex(u => u.DealerId);
             user.HasIndex(u => u.NormalizedLoginName).IsUnique();
-            user.HasIndex(u => new { u.DealerId, u.NormalizedEmail }).IsUnique().HasFilter("NOT is_deleted");
+            user.HasIndex(u => new { u.DealerId, u.NormalizedEmail }).HasFilter("NOT is_deleted");
             user.ToTable(table => table.HasCheckConstraint("ck_users_login_name", "length(btrim(login_name)) > 0"));
             user.ToTable(table => table.HasCheckConstraint("ck_users_deleted", "is_deleted = (deleted_at IS NOT NULL) AND is_deleted = (deleted_by IS NOT NULL)"));
             user.HasQueryFilter(SoftDeleteFilter, u => !u.IsDeleted);

@@ -55,10 +55,8 @@ capabilities. [The runbook](../tenant-placement.md) covers service keys, profile
 
 ## Company account follow-up
 
-Contact email may repeat across companies. Login names are globally unique, while normalized contact email is unique
-within its dealer. The migration preserves active email-based login names and assigns distinct historical aliases to
-deleted accounts. Tests cover cross-company shared contact email, globally unique normalized login names, per-company
-normalized email constraints, required dealer ownership and migration from the previous schema.
+Contact email may repeat across companies. Login names are globally unique, while contact email is non-unique communication data. The migration preserves active email-based login names and assigns distinct historical aliases to
+deleted accounts. Tests cover cross-company shared contact email, globally unique normalized login names, shared contact-email handling, required dealer ownership and migration from the previous schema.
 
 The shared sign-in page now labels the identifier Login name, explains the usual email format, and accepts a `?login=`
 prefill that supplies neither password nor permissions. The two focused browser tests pass. English and French were
