@@ -8,6 +8,13 @@ public sealed class User : AuditedEntity
 
     public Guid DealerId { get; set; }
 
+    /// <summary>A unique sign-in name, independent of the contact email and fixed to this company account.</summary>
+    public string LoginName { get; set; } = null!;
+
+    public string NormalizedLoginName { get; private set; } = null!;
+
+    public string NormalizedEmail { get; private set; } = null!;
+
     public string Email { get; set; } = string.Empty;
 
     public string DisplayName { get; set; } = string.Empty;
