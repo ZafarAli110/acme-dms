@@ -52,6 +52,7 @@ describe("StartCustomerExportCommandHandler", () => {
       job.id,
       link.searchParams.get("expires")!,
       link.searchParams.get("signature")!,
+      link.searchParams.get("tenant")!,
     );
     return readXlsxAsync(file.path);
   };

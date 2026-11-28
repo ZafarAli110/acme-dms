@@ -1,3 +1,6 @@
+import { currentTenantExecution, runForTenantAsync } from "#request-scope/tenant-execution";
+import { DATABASE_FLEET, type DatabaseFleet, visitDatabasesAsync } from "#persistence/tenancy/database-fleet";
+import { Optional } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
@@ -102,6 +105,7 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
     @Inject(UNIT_OF_WORK_FACTORY) unitOfWorkFactory: IUnitOfWorkFactory,
     @Inject(CLOCK) clock: IClock,
     @Inject(SETTINGS) settings: Settings,
+    @Optional() @Inject(DATABASE_FLEET) private readonly _fleet?: DatabaseFleet,
   ) {
     this._unitOfWorkFactory = unitOfWorkFactory;
     this._clock = clock;
@@ -109,7 +113,7 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
   }
 
   public async onApplicationBootstrap(): Promise<void> {
-    await mkdir(this._settings.exportDirectory, { recursive: true });
+    await mkdir(this.exportDirectory(), { recursive: true });
     this._poller = setInterval(() => void this.claimAsync(), this._settings.exportPollMs);
     this._sweeper = setInterval(() => void this.sweepAsync(), SWEEP_MS);
     this._logger.log(`Export worker ${this._workerId} is taking exports (up to ${this._settings.exportMaxRunning}).`);
@@ -134,7 +138,7 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
 
   /** For tests: claims and runs exports until none is waiting that this worker may take, and none is running. */
   public async runUntilIdleAsync(): Promise<void> {
-    await mkdir(this._settings.exportDirectory, { recursive: true });
+    await mkdir(this.exportDirectory(), { recursive: true });
     for (;;) {
       const claimed = await this.claimAsync();
       if (claimed.length === 0 && this._running.size === 0) {
@@ -155,18 +159,42 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
    * (pg_advisory_xact_lock(hashtextextended(dealer_id::text, 0))) taken before counting would serialise claims per dealer.
    */
   public async claimAsync(): Promise<string[]> {
-    const free = this._settings.exportMaxRunning - this._running.size;
-    if (this._stopping || this._claiming || free <= 0) {
-      return [];
-    }
+    if (this._claiming) return [];
     this._claiming = true;
     try {
+      const groups = await visitDatabasesAsync(this._fleet, () => this.claimOnDatabaseAsync());
+      return groups.flat();
+    } finally {
+      this._claiming = false;
+    }
+  }
+
+  private async claimOnDatabaseAsync(): Promise<string[]> {
+    const free = this._settings.exportMaxRunning - this._running.size;
+    if (this._stopping || free <= 0) {
+      return [];
+    }
+    try {
+      await mkdir(this.exportDirectory(), { recursive: true });
+      const profileId = currentTenantExecution()?.profileId;
+      const ready = this._fleet
+        ? (await this._fleet.catalog.listAsync())
+            .filter((row) => row.state === "ready" && row.profileId === profileId)
+            .map((row) => row.dealerId)
+        : null;
+      if (ready?.length === 0) return [];
+      const eligible = ready
+        ? sql`and dealer_id in (${sql.join(
+            ready.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )})`
+        : sql``;
       const now = this._clock.now().toString();
       await using work = await this._unitOfWorkFactory.beginAsync();
-      const claimed = await work.db.execute<{ id: string; attempts: number }>(sql`
+      const claimed = await work.db.execute<{ id: string; attempts: number; dealer_id: string }>(sql`
         with queued as materialized (
           select id, dealer_id, created_at from export_jobs
-          where status = 'queued'
+          where status = 'queued' ${eligible}
           for update skip locked
         ),
         running as (
@@ -190,23 +218,21 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
           started_at = coalesce(export_jobs.started_at, ${now}::timestamptz), heartbeat_at = ${now}::timestamptz
         from picked
         where export_jobs.id = picked.id
-        returning export_jobs.id, export_jobs.attempts`);
+        returning export_jobs.id, export_jobs.attempts, export_jobs.dealer_id`);
       await work.commitAsync();
-      for (const { id, attempts } of claimed.rows) {
+      for (const { id, attempts, dealer_id: dealerId } of claimed.rows) {
         // Keyed by the attempt: a job this worker claims again after a sweep runs beside the old attempt, which can
         // then neither overwrite nor remove the new one's entry.
         const key = `${id}:${attempts}`;
         this._running.set(
           key,
-          this.runAsync(id, attempts).finally(() => this._running.delete(key)),
+          runForTenantAsync(dealerId, () => this.runAsync(id, attempts)).finally(() => this._running.delete(key)),
         );
       }
       return claimed.rows.map((row) => row.id);
     } catch (error) {
       this._logger.error(`Claiming exports failed: ${error instanceof Error ? error.message : String(error)}`);
       return [];
-    } finally {
-      this._claiming = false;
     }
   }
 
@@ -216,7 +242,13 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
    * Every statement is conditional on the row's state, so sweepers in several workers never undo each other.
    */
   public async sweepAsync(): Promise<void> {
+    const results = await visitDatabasesAsync(this._fleet, () => this.sweepOnDatabaseAsync());
+    void results;
+  }
+
+  private async sweepOnDatabaseAsync(): Promise<void> {
     try {
+      await mkdir(this.exportDirectory(), { recursive: true });
       const now = this._clock.now();
       const staleBefore = now.subtract({ seconds: this._settings.exportStaleSeconds });
       const stale = and(inArray(exportJobs.status, RUNNING_STATUSES), lt(exportJobs.heartbeatAt, staleBefore));
@@ -300,8 +332,8 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
       }
     }
     const oldBefore = now.epochMilliseconds - this._settings.exportStaleSeconds * 1000;
-    for (const name of await readdir(this._settings.exportDirectory)) {
-      const path = join(this._settings.exportDirectory, name);
+    for (const name of await readdir(this.exportDirectory())) {
+      const path = join(this.exportDirectory(), name);
       if (!kept.has(path) && /\.xlsx(\.part)?$/.test(name) && (await stat(path)).mtimeMs < oldBefore) {
         await rm(path, { force: true });
       }
@@ -560,6 +592,7 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
     return and(
       eq(exportJobs.id, jobId),
       eq(exportJobs.workerId, this._workerId),
+      currentTenantExecution()?.dealerId ? eq(exportJobs.dealerId, currentTenantExecution()!.dealerId!) : undefined,
       eq(exportJobs.attempts, attempt),
       inArray(exportJobs.status, RUNNING_STATUSES),
     );
@@ -569,13 +602,18 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
    * A finished export's file, one per attempt, recorded in file_path. The API serves it from there, so both processes
    * must use the same EXPORT_DIR.
    */
+  private exportDirectory(): string {
+    const profile = currentTenantExecution()?.profileId;
+    return profile ? join(this._settings.exportDirectory, profile) : this._settings.exportDirectory;
+  }
+
   private filePath(jobId: string, attempt: number): string {
-    return join(this._settings.exportDirectory, `${jobId}-${attempt}.xlsx`);
+    return join(this.exportDirectory(), `${jobId}-${attempt}.xlsx`);
   }
 
   /** The temp file of one attempt: a second attempt never writes over, or deletes, the file of a first still running. */
   private partPath(jobId: string, attempt: number): string {
-    return join(this._settings.exportDirectory, `${jobId}-${attempt}.xlsx.part`);
+    return join(this.exportDirectory(), `${jobId}-${attempt}.xlsx.part`);
   }
 }
 

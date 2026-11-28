@@ -54,6 +54,9 @@ var dealershipApi = builder.AddExecutable("dealership-api", "bun", "../../backen
 // the API serves it.
 builder.AddExecutable("export-worker", "bun", "../../backend/dealership-api", "run", "worker")
     .WithOtlpExporter()
+    .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
+    .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
+    .WithReference(identityApi)
     .WithReference(dealershipDb)
     .WaitFor(dealershipApi);
 

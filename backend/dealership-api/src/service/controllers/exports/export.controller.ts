@@ -80,10 +80,11 @@ export class ExportController {
     @Param("jobId", ParseUUIDPipe) jobId: string,
     @Query("expires") expires: string,
     @Query("signature") signature: string,
+    @Query("tenant") dealerId: string,
     @Req() request: IncomingMessage,
     @Res() response: ServerResponse,
   ): Promise<void> {
-    const file = await this._exportJobs.fileForLinkAsync(jobId, expires, signature);
+    const file = await this._exportJobs.fileForLinkAsync(jobId, expires, signature, dealerId);
     // Opened before anything is sent: if the file has just expired, the client gets an error, not half a response.
     await using handle = await open(file.path);
     let start = 0;

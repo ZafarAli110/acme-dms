@@ -1,3 +1,12 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { eq } from "drizzle-orm";
+import { ExportWorker } from "../../exports/export-worker";
+import { DatabaseFleet } from "#persistence/tenancy/database-fleet";
+import { exportJobs } from "#persistence/schema/export-jobs";
+import { fixedClock } from "#test-setup/time/fixed-clock";
+import { readSettings } from "#settings/settings";
 import { describe, expect, it } from "vitest";
 import { TenantCatalog } from "#persistence/tenancy/tenant-catalog";
 import { TenantUnitOfWorkFactory } from "#persistence/tenancy/tenant-unit-of-work.factory";
@@ -64,5 +73,33 @@ describe("tenant placement on the workshop database model", () => {
         return router().beginAsync();
       }),
     ).rejects.toThrow("temporarily unavailable");
+  });
+  it("claims persistent exports across profiles while retaining their source database and file namespace", async () => {
+    await shared.seed.addCustomerAsync({ locationId: NORTHSIDE, surname: "Worker shared" });
+    await dedicated.seed.addCustomerAsync({ locationId: CENTRAL, surname: "Worker dedicated" });
+    const a = await shared.seed.addExportJobAsync({ locationId: NORTHSIDE });
+    const b = await dedicated.seed.addExportJobAsync({ locationId: CENTRAL });
+    const directory = await mkdtemp(join(tmpdir(), "acme-tenant-worker-"));
+    const fleet = new DatabaseFleet(["shared", "city"], new TenantCatalog(async () => placements));
+    const worker = new ExportWorker(
+      router(),
+      fixedClock(),
+      { ...readSettings({}), exportMaxRunning: 1, exportDirectory: directory },
+      fleet,
+    );
+    try {
+      await worker.runUntilIdleAsync();
+      const [ours] = await shared.db.select().from(exportJobs).where(eq(exportJobs.id, a.id));
+      const [theirs] = await dedicated.db.select().from(exportJobs).where(eq(exportJobs.id, b.id));
+      expect(ours?.status).toBe("completed");
+      expect(theirs?.status).toBe("completed");
+      expect(ours?.rows).toBeGreaterThan(0);
+      expect(theirs?.rows).toBeGreaterThan(0);
+      expect(dirname(ours!.filePath!)).toBe(join(directory, "shared"));
+      expect(dirname(theirs!.filePath!)).toBe(join(directory, "city"));
+    } finally {
+      await worker.beforeApplicationShutdown();
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

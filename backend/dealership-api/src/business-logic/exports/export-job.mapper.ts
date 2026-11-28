@@ -48,7 +48,7 @@ export function toExportJobResponseDto(
     fileBytes: job.fileBytes,
     downloadPath:
       job.status === "completed" && expiresAt !== null
-        ? signedDownloadPath(linkKey, job.id, expiresAt.epochMilliseconds)
+        ? signedDownloadPath(linkKey, job.id, expiresAt.epochMilliseconds, job.dealerId)
         : null,
     expiresAt: expiresAt === null ? null : toIsoString(expiresAt),
     error: job.error === null ? null : storedError(job.error),
