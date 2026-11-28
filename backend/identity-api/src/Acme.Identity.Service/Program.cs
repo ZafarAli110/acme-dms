@@ -42,7 +42,8 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 // unique indexes get their own message (names from IdentityDbContext's HasIndex(...).IsUnique()).
 builder.Services.AddAcmeDatabaseErrors(options =>
 {
-    options.ConstraintMessages["ix_users_email"] = "A user with this email already exists.";
+    options.ConstraintMessages["ix_users_normalized_login_name"] = "A user with this login name already exists.";
+    options.ConstraintMessages["ix_users_dealer_id_normalized_email"] = "A user with this email already exists in this company.";
     options.ConstraintMessages["ix_locations_dealer_id_code"] = "This dealer already has a location with this code.";
 });
 
@@ -85,6 +86,7 @@ app.UseServiceDefaults();
 app.UseRateLimiter();
 app.UseAcmeAuthorization();
 app.MapControllers();
+Acme.Identity.Service.Tenancy.TenantCatalog.MapTenantCatalog(app);
 
 // Development only: `bun run reset` puts every demo user back on the locations DemoData lists, undoing what a manager
 // changed on the Locations page. It has no token to send, so the endpoint takes none; it doesn't exist outside

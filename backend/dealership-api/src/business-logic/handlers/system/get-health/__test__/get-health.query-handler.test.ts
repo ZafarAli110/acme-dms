@@ -16,7 +16,10 @@ describe("GetHealthQueryHandler", () => {
   });
 
   it("reports degraded when the database does not answer", async () => {
-    const unreachable: IUnitOfWorkFactory = { beginAsync: () => Promise.reject(new Error("connection refused")) };
+    const unreachable: IUnitOfWorkFactory = {
+      beginAsync: () => Promise.reject(new Error("connection refused")),
+      beginHealthCheckAsync: () => Promise.reject(new Error("connection refused")),
+    };
 
     await expect(new GetHealthQueryHandler(unreachable).executeAsync()).resolves.toMatchObject({
       status: "degraded",

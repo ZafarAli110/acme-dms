@@ -28,7 +28,7 @@ export class GetHealthQueryHandler implements IGetHealthQueryHandler {
 
   private async canReachDatabaseAsync(): Promise<boolean> {
     try {
-      await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
+      await using work = await this._unitOfWorkFactory.beginHealthCheckAsync();
       await work.db.execute(sql`select 1`);
       return true;
     } catch {

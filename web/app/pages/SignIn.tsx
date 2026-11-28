@@ -14,7 +14,14 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type ClientActionFunctionArgs, Form, redirect, useActionData, useNavigation } from "react-router";
+import {
+  type ClientActionFunctionArgs,
+  Form,
+  redirect,
+  useActionData,
+  useNavigation,
+  useSearchParams,
+} from "react-router";
 import { AcmeLogo } from "../components/AcmeLogo";
 import { ApiError, problemErrorMessage } from "../core/config/apiErrors";
 import { authKernel } from "../core/kernel/authKernel";
@@ -57,8 +64,10 @@ export default function SignIn() {
   const actionData = useActionData<typeof clientAction>();
   const isSubmitting = useNavigation().state === "submitting";
   // The fields are controlled only so that picking a demo user fills them in; the Form submits their values.
-  const [email, setEmail] = useState<string>(DEMO_USERS[0].email);
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [parameters] = useSearchParams();
+  const invitedLogin = parameters.get("login");
+  const [email, setEmail] = useState<string>(invitedLogin?.slice(0, 320) ?? DEMO_USERS[0].email);
+  const [password, setPassword] = useState(invitedLogin === null ? DEMO_PASSWORD : "");
 
   return (
     <Box sx={{ display: "grid", placeItems: "center", minHeight: "100vh", bgcolor: "background.default", p: 2 }}>
@@ -75,7 +84,9 @@ export default function SignIn() {
             <Stack spacing={2} sx={{ mt: 3 }}>
               <TextField
                 name="email"
-                label={t("email")}
+                label={t("loginName")}
+                helperText={t("loginNameHint")}
+                autoComplete="username"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 autoFocus
@@ -85,6 +96,7 @@ export default function SignIn() {
                 name="password"
                 label={t("password")}
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 data-testid="password"
