@@ -119,7 +119,7 @@ lab harness and export-exercise differences; old feature/spike branches remain o
   or introducing unrelated features. Run each branch's gate and inspect harness inventories.
 - Update final/main/labs and the feature branch with validated fast-forwards, then verify remote heads.
 - Preserve company-bound accounts: the user explicitly rejected a cross-company dealership chooser. No such chooser
-  is implemented. Login remains shared identity with one DealerId per account and globally unique email.
+  is implemented. Login remains shared identity with one DealerId per account and globally unique login names; contact email may repeat.
 
 ## Company-account clarification
 
@@ -132,3 +132,14 @@ implemented. Registration/authorization uses the dealer FK and token IDs, never 
 
 - Company-account implementation passes all 23 fast-gate tasks (75 identity tests) and two focused browser tests.
   English/French sign-in screenshots inspected at 1440/1024 widths with the repository check-in-browser skill.
+
+- All 13 lab gates pass. Preserved harness inventories and existing Drizzle migration SQL; added two-database queued
+  export regression tests for the in-memory and persistent worker variants.
+- Latest scope clarification supersedes the earlier final-to-main interpretation: preserve main's current workshop
+  application and upgrade only stack/tenant architecture. Publish the validated 19dcc55 compatibility backport on
+  main; exclude the unpublished full-DMS merge and its schema-upgrade migration. Main compatibility gate passed all
+  15 affected tasks; its isolated stack had all 14 resources healthy and served authenticated customer requests.
+- Final production-mode browser suite passes all 57 tests after company login changes.
+
+- Repeated production comparison: paired candidate p95 within 2% of baseline across three matched rounds; zero failed responses, 43 busy in a shared third-round spike. Standalone 600/s: 18,000/18,000 successful on both, zero busy/errors; baseline p95 29.3 ms, candidate 27.6 ms. Retained completed overload results and limits in docs/benchmarks/tenant-placement-paired.json.
+- Compatibility context is limited to tenant identity and disconnect checks; final-only idempotency/request-budget helpers are excluded from main/labs.

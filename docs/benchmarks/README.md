@@ -384,3 +384,7 @@ This establishes successful operation at the offered rate. It establishes neithe
 improvement. The first feature run had checkout-wait spikes; sampled catalog requests were at most 3 ms and sampled
 request-to-first-pool-span p95 was 1 ms. The cause of the tail spikes was not established. Dedicated-database and native
 driver capacity are outside this comparison; two-database behavior is covered by the correctness suites.
+
+### Repeated comparison after company-login changes
+
+[Paired evidence](tenant-placement-paired.json): three concurrent pairs at 300 requests/s per arm had candidate p95 deltas of -0.6%, -0.4% and +1.9%. All 162,000 requests returned, with zero failures and 43 busy responses in the shared final-round spike. Standalone 600 requests/s runs completed all 18,000 requests each, zero busy/errors: baseline p95 29.3 ms, candidate 27.6 ms. The JSON includes the completed overload attempts and operating limits; there is no demonstrated latency regression, speedup or universal p95 guarantee.

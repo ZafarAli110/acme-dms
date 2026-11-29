@@ -108,6 +108,9 @@ Changing a profile is an operational data migration, never an ordinary configura
    source database credentials. Catalog state alone cannot cancel an already-open transaction.
 4. Copy only this tenant's business rows with constraints, including pending exports, idempotency/inbox state and
    document references. Validate counts, ownership, audit fields, links, queued jobs and output file availability.
+   Move completed export files into the destination profile directory and update their destination `file_path` values,
+   or expire those jobs and regenerate them after activation. Keep source workers fenced during transfer; their orphan
+   sweeper must not delete files still referenced by the destination.
    Shared technical inbox state requires a deliberate migration decision; never assume it is tenant-scoped.
 5. Update the profile and revision conditionally while still moving. Validate using deployment tooling, set ready with
    another revision increment, then resume workers and requests. Keep the old data fenced for a tested rollback.

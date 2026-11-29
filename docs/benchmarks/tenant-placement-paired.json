@@ -1,0 +1,236 @@
+{
+  "baselineCommit": "0380f1d",
+  "candidateCommit": "7fd1ea8e59a52028f45bed22872db30c89db7f1b",
+  "variant": "final application; main/labs retain their existing workshop features",
+  "protocol": {
+    "mode": "local production, Node built bundles, .NET Release, quiet logs, lifted address-only load-test limits",
+    "apiProcessesPerArm": 4,
+    "driver": "pg",
+    "businessConnectionsPerProcess": 12,
+    "reservedSaveConnectionsWithinBusinessBudget": 4,
+    "controlConnectionsPerProcess": 2,
+    "traceSamplingRatio": 0.1,
+    "peoplePerArm": 50,
+    "seed": 1179602,
+    "writesPercent": 0,
+    "database": "same shared PostgreSQL 19 dataset for both arms",
+    "pairedOfferedPerArmRps": 300,
+    "pairedCombinedOfferedRps": 600,
+    "pairedWarmupSeconds": 30,
+    "pairedMeasuredSeconds": 90,
+    "standaloneOfferedRps": 600,
+    "standaloneWarmupSeconds": 15,
+    "standaloneMeasuredSeconds": 30,
+    "sleepPreventionVerifiedForPairedAndStandalone": true
+  },
+  "pairedRuns": [
+    {
+      "round": 1,
+      "baseline": {
+        "workloadSha256": "67895a85dbbe63d775179b57572ef03d0d0b09e462ab2080114ad22047f527b2",
+        "measuredFromUtc": "2026-11-29T01:35:21.142000+00:00",
+        "measuredToUtc": "2026-11-29T01:36:51.146000+00:00",
+        "requests": 27000,
+        "statuses": {
+          "200": 27000
+        },
+        "p50Ms": 13.656291333332774,
+        "p95Ms": 45.921707999994396,
+        "p99Ms": 161.61758299999929,
+        "maxMs": 873.0662909999955,
+        "rawTimingSha256": "148bf59926b1341c531a834180ad47618429fc10e457fc6008221c4da1b1e9e2"
+      },
+      "candidate": {
+        "workloadSha256": "67895a85dbbe63d775179b57572ef03d0d0b09e462ab2080114ad22047f527b2",
+        "measuredFromUtc": "2026-11-29T01:35:21.142000+00:00",
+        "measuredToUtc": "2026-11-29T01:36:51.143000+00:00",
+        "requests": 27000,
+        "statuses": {
+          "200": 27000
+        },
+        "p50Ms": 13.601250333333155,
+        "p95Ms": 45.64520899999479,
+        "p99Ms": 141.77975033334224,
+        "maxMs": 797.7722919999942,
+        "rawTimingSha256": "3e5afa9db1a39590604131413b11facbeb8924a449d5d04af7b20893ea0a50d1"
+      },
+      "candidateP95DeltaPercent": -0.6021095731013282
+    },
+    {
+      "round": 2,
+      "baseline": {
+        "workloadSha256": "67895a85dbbe63d775179b57572ef03d0d0b09e462ab2080114ad22047f527b2",
+        "measuredFromUtc": "2026-11-29T01:37:23.895000+00:00",
+        "measuredToUtc": "2026-11-29T01:38:53.894000+00:00",
+        "requests": 27000,
+        "statuses": {
+          "200": 27000
+        },
+        "p50Ms": 13.978208666667342,
+        "p95Ms": 73.22229166667239,
+        "p99Ms": 496.32845833332976,
+        "maxMs": 1544.3085416666654,
+        "rawTimingSha256": "099bfe81f9fe803adde1b9ff1d6ef11e53fca7e9e35f35345b1da54d2e27843b"
+      },
+      "candidate": {
+        "workloadSha256": "67895a85dbbe63d775179b57572ef03d0d0b09e462ab2080114ad22047f527b2",
+        "measuredFromUtc": "2026-11-29T01:37:23.895000+00:00",
+        "measuredToUtc": "2026-11-29T01:38:53.897000+00:00",
+        "requests": 27000,
+        "statuses": {
+          "200": 27000
+        },
+        "p50Ms": 13.921083333319984,
+        "p95Ms": 72.94016600000032,
+        "p99Ms": 481.1554999999935,
+        "maxMs": 1800.6425416666752,
+        "rawTimingSha256": "2544dd7b0100a9126252a568742560cf1a2d66992188a0d822d768e7bfa196a0"
+      },
+      "candidateP95DeltaPercent": -0.38530024156629983
+    },
+    {
+      "round": 3,
+      "baseline": {
+        "workloadSha256": "67895a85dbbe63d775179b57572ef03d0d0b09e462ab2080114ad22047f527b2",
+        "measuredFromUtc": "2026-11-29T01:39:28.724000+00:00",
+        "measuredToUtc": "2026-11-29T01:40:58.725000+00:00",
+        "requests": 27000,
+        "statuses": {
+          "200": 26982,
+          "busy": 18
+        },
+        "p50Ms": 15.660374666673306,
+        "p95Ms": 365.36116633334314,
+        "p99Ms": 1039.661000333348,
+        "maxMs": 1807.9092086666642,
+        "rawTimingSha256": "62bd2b1b2ee164442d2e8410ad374725d64389bf861a1dcf056ecdf9d799a873"
+      },
+      "candidate": {
+        "workloadSha256": "67895a85dbbe63d775179b57572ef03d0d0b09e462ab2080114ad22047f527b2",
+        "measuredFromUtc": "2026-11-29T01:39:28.724000+00:00",
+        "measuredToUtc": "2026-11-29T01:40:58.725000+00:00",
+        "requests": 27000,
+        "statuses": {
+          "200": 26975,
+          "busy": 25
+        },
+        "p50Ms": 15.59541700000409,
+        "p95Ms": 372.3935416666791,
+        "p99Ms": 1065.5272090000071,
+        "maxMs": 1912.1260423333297,
+        "rawTimingSha256": "658c52fa1005fc543b005f2487af468e7467e252e838fd608b4b41178a4183c2"
+      },
+      "candidateP95DeltaPercent": 1.92477361617569
+    }
+  ],
+  "standaloneRuns": {
+    "baseline": {
+      "workloadSha256": "afbb06d762107e6c9e5d86b72448e721188a9e0de9916a73a84de051006b1caa",
+      "measuredFromUtc": "2026-11-29T01:42:19.666000+00:00",
+      "measuredToUtc": "2026-11-29T01:42:49.670000+00:00",
+      "requests": 18000,
+      "statuses": {
+        "200": 18000
+      },
+      "p50Ms": 9.889500333330943,
+      "p95Ms": 29.312582999998995,
+      "p99Ms": 112.74104166666802,
+      "maxMs": 377.87441666666564,
+      "rawTimingSha256": "1a6a078baf7492ab26f2e9f3531cee067a2517ac2b4e366361da303ea079e32c"
+    },
+    "candidate": {
+      "workloadSha256": "afbb06d762107e6c9e5d86b72448e721188a9e0de9916a73a84de051006b1caa",
+      "measuredFromUtc": "2026-11-29T01:31:10.455000+00:00",
+      "measuredToUtc": "2026-11-29T01:31:40.457000+00:00",
+      "requests": 18000,
+      "statuses": {
+        "200": 18000
+      },
+      "p50Ms": 9.886999666668999,
+      "p95Ms": 27.639208333333954,
+      "p99Ms": 50.6011246666676,
+      "maxMs": 174.22191666666913,
+      "rawTimingSha256": "b3e5f6ec8fda12ba4638a17a1c6c91b21829d5881c8bda97220732713f566fe8"
+    }
+  },
+  "completedStressAttempts": [
+    {
+      "condition": "before verified sleep prevention",
+      "offeredPerArmRps": 600,
+      "combinedOfferedRps": 1200,
+      "baseline": {
+        "workloadSha256": "5c0ee7afac12fa51165ca88960b5b29561bb06063ea00b823681ade1e0a1cf3f",
+        "measuredFromUtc": "2026-11-28T23:16:29.044000+00:00",
+        "measuredToUtc": "2026-11-28T23:17:59.050000+00:00",
+        "requests": 54000,
+        "statuses": {
+          "200": 1154,
+          "timeout": 52845,
+          "busy": 1
+        },
+        "p50Ms": 10030.268750000003,
+        "p95Ms": 10425.388166000004,
+        "p99Ms": 10730.818458333335,
+        "maxMs": 11068.424249333344,
+        "rawTimingSha256": "ad05dd756c873d0c029efa3a9572792725c0bedef0d885f34991ead77970e41c"
+      },
+      "candidate": {
+        "workloadSha256": "5c0ee7afac12fa51165ca88960b5b29561bb06063ea00b823681ade1e0a1cf3f",
+        "measuredFromUtc": "2026-11-28T23:16:29.052000+00:00",
+        "measuredToUtc": "2026-11-28T23:17:59.057000+00:00",
+        "requests": 54000,
+        "statuses": {
+          "200": 917,
+          "timeout": 53083
+        },
+        "p50Ms": 10034.145583000005,
+        "p95Ms": 10436.985040999993,
+        "p99Ms": 10771.353583333344,
+        "maxMs": 11100.954166333337,
+        "rawTimingSha256": "f36d905e24d281e128612b45a24ac57d1d3261135e1d85d25b2b4de58195da40"
+      }
+    },
+    {
+      "condition": "verified sleep prevention",
+      "offeredPerArmRps": 600,
+      "combinedOfferedRps": 1200,
+      "baseline": {
+        "workloadSha256": "5c0ee7afac12fa51165ca88960b5b29561bb06063ea00b823681ade1e0a1cf3f",
+        "measuredFromUtc": "2026-11-29T01:32:30.191000+00:00",
+        "measuredToUtc": "2026-11-29T01:34:00.193000+00:00",
+        "requests": 54000,
+        "statuses": {
+          "200": 50005,
+          "busy": 3995
+        },
+        "p50Ms": 1787.2443333333358,
+        "p95Ms": 3213.6840006666753,
+        "p99Ms": 3555.82770899999,
+        "maxMs": 4239.725791666671,
+        "rawTimingSha256": "9307c088afe672d6263a8bf8dc1cabdf138c9c26e8cea9ba0d6ba48c2c47a242"
+      },
+      "candidate": {
+        "workloadSha256": "5c0ee7afac12fa51165ca88960b5b29561bb06063ea00b823681ade1e0a1cf3f",
+        "measuredFromUtc": "2026-11-29T01:32:30.138000+00:00",
+        "measuredToUtc": "2026-11-29T01:34:00.140000+00:00",
+        "requests": 54000,
+        "statuses": {
+          "200": 50104,
+          "busy": 3896
+        },
+        "p50Ms": 1734.7190830000036,
+        "p95Ms": 3244.4990836666548,
+        "p99Ms": 3535.6587496666616,
+        "maxMs": 4057.7057083333348,
+        "rawTimingSha256": "ea8c23b744ebff666468441010dc255c0ef661dff9a5c5cda7a5f5c097abf17a"
+      }
+    }
+  ],
+  "limitations": [
+    "First incomplete endpoint-discovery setup starts were stopped before accepting a pair.",
+    "The 1,200/s combined stress attempts produced timeouts/busy responses in both arms and are retained, not used as steady-rate acceptance runs. The cause of the first timeout-heavy attempt was not established.",
+    "The third 600/s combined pair had a shared latency spike and 18 baseline / 25 candidate busy responses, with zero failed requests.",
+    "Matched paired p95 deltas remained between -0.7% and +2%; exact p95 equality and a throughput ceiling are not established.",
+    "These measurements cover the final shared-database workload; legacy workshop variants and dedicated-database capacity require their own performance sizing."
+  ]
+}

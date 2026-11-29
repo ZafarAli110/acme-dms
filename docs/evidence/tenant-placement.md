@@ -27,7 +27,7 @@ databases explicitly. Dedicated profile provisioning/data cutover is an operatio
   signed downloads, pool lifecycle and cache-fencing HTTP regression tests.
 - Identity: all 75 tests pass, including real HTTP service-key enforcement, transactional defaults, concurrency and
   database constraints. .NET solution build: zero warnings and errors.
-- Browser: all 55 pass in local production mode. An initial 54/55 run exposed a test racing two sort clicks; waiting
+- Browser: all 57 pass in local production mode after the login-name changes. An initial 54/55 run exposed a test racing two sort clicks; waiting
   for ascending navigation/state before the descending click fixed the test. No product UI code changed.
 - Running HTTP: sam/Northside, rita/Westgate and tom/Central customer lists returned 200. Sam's Northside customer
   returned 200 for him and 404 for both rita and tom. Catalog without its service credential returned 401.
@@ -62,3 +62,42 @@ The shared sign-in page now labels the identifier Login name, explains the usual
 prefill that supplies neither password nor permissions. The two focused browser tests pass. English and French were
 visually inspected at 1440×900 and 1024×768, including the lower content after scrolling: labels/helper text wrap, the
 form controls remain reachable, and no horizontal spill or overlapping controls was observed.
+
+## Maintained branch rollout
+
+All 13 lab branches passed their fast gates. Their harness inventories and pre-existing Drizzle SQL migrations were
+preserved. In-memory export labs capture the company and database before queueing and clear the completed request
+context before execution. The persistent worker lab rotates profiles and keeps source database/file namespaces.
+Both implementations have real two-database export regression tests.
+
+The user clarified that main must retain its current workshop application and receive only the stack/architecture
+refresh. Main therefore uses the compatibility backport, with its original query predicates, pool behavior, feature
+set and tooling boundary. Its affected-project gate passed all 15 tasks. An isolated running compatibility stack
+served authenticated customer requests successfully, with all 14 resources healthy. The original main application and tooling remain in place.
+
+## Repeated production-mode comparison
+
+[Complete paired and standalone results](../benchmarks/tenant-placement-paired.json) compare baseline `0380f1d` with
+candidate `7fd1ea8`, using the same shared PostgreSQL 19 dataset and `pg` connection budgets. Each arm has four built
+API processes and 50 browser sessions, .NET Release services and 10% trace sampling. No builds/tests ran during measurement.
+Sleep prevention was verified for the acceptance runs. Workload fingerprints match within every comparison.
+
+| Round | Baseline p95 | Candidate p95 | Candidate delta | Busy, baseline/candidate |
+| ----- | -----------: | ------------: | --------------: | -----------------------: |
+| 1     |      45.9 ms |       45.6 ms |           -0.6% |                    0 / 0 |
+| 2     |      73.2 ms |       72.9 ms |           -0.4% |                    0 / 0 |
+| 3     |     365.4 ms |      372.4 ms |           +1.9% |                  18 / 25 |
+
+Each concurrent arm received 300 requests/s for 90 seconds after 30 seconds of warm-up: 162,000 measured requests
+across the three pairs, zero failed responses, 43 busy responses in the last pair. Absolute tail latency varied, but
+the two implementations tracked each other, with candidate p95 within 2% of baseline in every round.
+
+Standalone runs at 600 requests/s each completed all 18,000 requests successfully, zero busy/errors: baseline p95
+29.3 ms, candidate p95 27.6 ms. These standalone runs use 15-second warm-up and 30-second measurement and have matching
+fingerprints. This is no material regression on the measured workload; it is not proof of a speedup or exact p95 equality.
+
+The JSON also retains two completed 1,200/s combined stress attempts: one had widespread timeouts before sleep
+prevention was verified, and the awake attempt returned busy responses in both arms (p95 3.21 s versus 3.24 s).
+Their cause/capacity implications are not attributed to tenant routing. Interrupted setup/warm-up attempts were not
+accepted as comparisons. Main and labs keep their existing application variants, so these final-application results
+do not establish their absolute latency or dedicated-database capacity.
