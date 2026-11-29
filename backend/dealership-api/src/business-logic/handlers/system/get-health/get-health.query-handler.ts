@@ -13,7 +13,7 @@ import {
 } from "#persistence/unit-of-work/unit-of-work.factory.interface";
 
 /** The database must answer within this: a database that barely answers is as bad as one that is down. */
-const DATABASE_ANSWER_MS = 2_000;
+const DATABASE_ANSWER_MS = 2_000; // 2 seconds, the same as the AWS Lambda health check (ACME-125)
 /**
  * An export waiting this long for the export worker means the worker has stopped (it takes one within seconds). Only
  * exports queued since this instance started count: the worker waits for the API to be healthy before it starts, so

@@ -29,7 +29,7 @@ public sealed class DocumentCommandController : ApiControllerBase
     /// </summary>
     [HttpPost("v1/documents")]
     [RequirePermission("documents.write")]
-    [RequestSizeLimit(25 * 1024 * 1024)]
+    [RequestSizeLimit(25 * 1024 * 1024)] // 25 MB, the same as the S3 bucket limit
     [ProducesResponseType<DocumentResponseDto>(StatusCodes.Status202Accepted)]
     public async Task<ActionResult<DocumentResponseDto>> UploadAsync(
         IFormFile file,

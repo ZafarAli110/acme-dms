@@ -3,7 +3,7 @@ import { Optional } from "@nestjs/common";
 import { Injectable, Inject, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import { IdempotencyRecords } from "./idempotency-records";
 
-const SWEEP_MS = 10 * 60_000;
+const SWEEP_MS = 10 * 60_000; // 10 minutes, the same as the AWS Lambda idempotency sweeper (ACME-125)
 
 /**
  * Deletes saves' keys past their 24 hours (ACME-125), every 10 minutes, in every instance of the API. Each delete is one
