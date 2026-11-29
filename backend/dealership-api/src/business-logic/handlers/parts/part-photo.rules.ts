@@ -16,7 +16,7 @@ export const ALLOWED_PHOTO_TYPES = new Set([
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_PHOTOS_PER_PART = 10;
 export const PART_PHOTO_VARIANTS: DocumentVariantSpec[] = [
-  { name: "display", maxDimension: 1200, quality: 82 },
+  { name: "display", maxDimension: 2560, quality: 92 },
   { name: "thumb", maxDimension: 150, quality: 75 },
 ];
 
