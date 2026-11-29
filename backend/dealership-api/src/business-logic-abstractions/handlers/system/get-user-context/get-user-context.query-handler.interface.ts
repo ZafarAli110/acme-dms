@@ -2,7 +2,7 @@ import type { UserContext } from "#business-logic-abstractions/user-context/user
 import type { UserContextResponseDto } from "#dto/system/user-context-response.dto";
 
 export interface IGetUserContextQueryHandler {
-  executeAsync(userContext: UserContext): Promise<UserContextResponseDto>;
+  execute(userContext: UserContext): UserContextResponseDto;
 }
 
 export const GET_USER_CONTEXT_QUERY_HANDLER = Symbol("IGetUserContextQueryHandler");
