@@ -6,6 +6,7 @@
 //   bun run reset
 import { SQL } from "bun";
 import { resourceUrl } from "./running-system";
+import { demoDealerDatabaseAsync } from "./dealer-databases";
 
 const DEV_USER = "acme";
 const DEV_PASSWORD = "acme";
@@ -20,15 +21,15 @@ async function truncateAsync(database: string, tables: string[]): Promise<void> 
 // The dealership database is rebuilt, not emptied: its schema is dropped and the migrations of this branch run again.
 // Everything in it is sample data the seed restores, and only a rebuild also removes what an agent's run left behind
 // (a vehicles table, an applied migration this branch does not have), so the next run starts where attendees do.
-async function rebuildDealershipAsync(): Promise<void> {
-  const url = `postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/dealership`;
+async function rebuildDealershipAsync(database: string, dealerId: string): Promise<void> {
+  const url = `postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/${database}`;
   const sql = new SQL(url);
   await sql.unsafe("DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public");
   await sql.close();
   console.log("dealership: dropped every table, rebuilding from the migrations");
   const migrate = Bun.spawnSync(["bun", "run", "db:migrate"], {
     cwd: "backend/dealership-api",
-    env: { ...process.env, DATABASE_URL: url },
+    env: { ...process.env, DATABASE_URL: url, TENANT_DEALER_ID: dealerId },
     stdout: "inherit",
     stderr: "inherit",
   });
@@ -36,7 +37,10 @@ async function rebuildDealershipAsync(): Promise<void> {
     process.exit(migrate.exitCode);
   }
 }
-await rebuildDealershipAsync();
+for (const user of ["maria", "tom"]) {
+  const database = await demoDealerDatabaseAsync(user);
+  await rebuildDealershipAsync(database.name, database.dealerId);
+}
 await truncateAsync("documents", ["outbox_messages", "document_contents", "documents"]);
 
 const rabbitmq = resourceUrl("rabbitmq", "management");

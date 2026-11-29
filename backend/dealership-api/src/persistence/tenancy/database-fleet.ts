@@ -8,10 +8,13 @@ export const DATABASE_FLEET = Symbol("DatabaseFleet");
 export class DatabaseFleet {
   private _next = 0;
   private readonly _logger = new Logger(DatabaseFleet.name);
-  public constructor(
-    public readonly profileIds: readonly string[],
-    public readonly catalog: TenantCatalog,
-  ) {}
+  public readonly profileIds: readonly string[];
+  public readonly catalog: TenantCatalog;
+
+  public constructor(profileIds: readonly string[], catalog: TenantCatalog) {
+    this.profileIds = profileIds;
+    this.catalog = catalog;
+  }
 
   /** Rotate the first profile so a permanently busy database cannot starve the others of worker slots. */
   public async visitAsync<T>(run: () => Promise<T>): Promise<T[]> {
@@ -30,6 +33,6 @@ export class DatabaseFleet {
 }
 
 /** Single-database test factories retain their explicit local database; production always supplies the fleet. */
-export async function visitDatabasesAsync<T>(fleet: DatabaseFleet | undefined, run: () => Promise<T>): Promise<T[]> {
+export async function visitDatabasesAsync<T>(fleet: DatabaseFleet | null = null, run: () => Promise<T>): Promise<T[]> {
   return fleet ? fleet.visitAsync(run) : [await run()];
 }
