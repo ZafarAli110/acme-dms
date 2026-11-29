@@ -141,7 +141,7 @@ Anthropic's own guidance says how to spend less, and keeps it current:
 ## The business
 
 **Acme** sells this DMS to dealer companies with one or more **locations** ("rooftops"). Platform services are
-shared; each company's business data can use a shared or dedicated database. The part catalogue and photos are
+shared; each company has its own business database within PostgreSQL. The part catalogue and photos are
 company-wide; stock, bins and customers belong to individual locations.
 
 People hold a **role per location**, and roles grant **permissions** (`parts.write`, `stock.adjust`, ...).
@@ -191,7 +191,7 @@ service logs a warning once a minute until someone replays it ([Troubleshooting]
 
 ```
                              ┌─► identity-api (.NET)     ── Postgres: identity
-web (React) ──► gateway-api ─┼─► dealership-api (NestJS) ── Postgres: dealership ◄── export-worker (NestJS)
+web (React) ──► gateway-api ─┼─► dealership-api (NestJS) ── Postgres: per-dealer DBs ◄── export-worker (NestJS)
                 (YARP)       └─► document-api (.NET)     ── Postgres: documents
                   │
                   └── Postgres: gateway (the browsers' sign-ins)
@@ -232,7 +232,7 @@ acme-dms/
 ## Tenant placement and login
 
 Each dealer company is a tenant, with its own locations and user accounts. Sign-in, sessions and documents use shared
-services. Business data can use a shared or dedicated company database; the demo companies currently share one.
+services. Each company has a dedicated business database; Northwind and City use separate databases in the same PostgreSQL instance.
 
 Users sign in at one URL with a unique login name, usually their email. Contact email may be shared by different accounts.
 

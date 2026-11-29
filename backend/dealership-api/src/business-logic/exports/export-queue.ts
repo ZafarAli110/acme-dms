@@ -68,6 +68,7 @@ export interface ExportEnqueueRequest {
  */
 @Injectable()
 export class ExportQueue implements IExportJobs, OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly _fleet: DatabaseFleet | null;
   private readonly _logger = new Logger(ExportQueue.name);
   private readonly _unitOfWorkFactory: IUnitOfWorkFactory;
   private readonly _clock: IClock;
@@ -84,8 +85,9 @@ export class ExportQueue implements IExportJobs, OnApplicationBootstrap, OnAppli
     @Inject(UNIT_OF_WORK_FACTORY) unitOfWorkFactory: IUnitOfWorkFactory,
     @Inject(CLOCK) clock: IClock,
     @Inject(SETTINGS) settings: Settings,
-    @Optional() @Inject(DATABASE_FLEET) private readonly _fleet?: DatabaseFleet,
+    @Optional() @Inject(DATABASE_FLEET) fleet: DatabaseFleet | null = null,
   ) {
+    this._fleet = fleet;
     this._unitOfWorkFactory = unitOfWorkFactory;
     this._clock = clock;
     this._settings = settings;

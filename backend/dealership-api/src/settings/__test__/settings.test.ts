@@ -14,6 +14,7 @@ describe("readSettings", () => {
     expect(readSettings({})).toEqual({
       tenantCatalogKey: null,
       tenantDatabaseProfiles: {},
+      tenantDatabaseWeights: {},
       port: 3000,
       logLevel: "info",
       requestTimeoutMs: 30_000,
