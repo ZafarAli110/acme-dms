@@ -140,11 +140,9 @@ Anthropic's own guidance says how to spend less, and keeps it current:
 
 ## The business
 
-**Acme** sells this DMS to dealer groups. Each **dealer** is a client with one or more **locations**: physical
-dealership sites, often called "rooftops" in the motor trade. One deployment of Acme DMS serves every dealer from the
-same databases, and every row says which dealer it belongs to. Within a dealer, some data is shared by all its
-locations (the part master records) and some belongs to one location (each part's inventory and bin, customers,
-vehicles, appointments, documents).
+**Acme** sells this DMS to dealer companies with one or more **locations** ("rooftops"). Platform services are
+shared; each company's business data can use a shared or dedicated database. The part catalogue and photos are
+company-wide; stock, bins and customers belong to individual locations.
 
 People hold a **role per location**, and roles grant **permissions** (`parts.write`, `stock.adjust`, ...).
 
@@ -233,31 +231,16 @@ acme-dms/
 
 ## Tenant placement and login
 
-A dealer group is one company and one tenant; its rooftops are locations within that company. Each user account
-belongs to one dealer company. There is no cross-company dealership chooser or switcher. Login uses shared identity:
-each account has a globally unique login name, usually its email address. Contact email is communication data and may repeat within or across companies. Identity authenticates the specified login name, and its signed token fixes `dealer_id`.
-The browser carries a session cookie; the gateway forwards the server-held token. A client cannot select a dealer
-with a request header, query parameter or body. `x-location-id` selects only a location granted by that token.
+Each dealer company is a tenant, with its own locations and user accounts. Sign-in, sessions and documents use shared
+services. Business data can use a shared or dedicated company database; the demo companies currently share one.
 
-Registration binds each account to its company and assigns a unique login name. Existing accounts retain their email
-as their login name. If contact email is shared by accounts at different companies, they receive different login names;
-passwords are checked for the specified account only. One common sign-in URL is sufficient. An optional
-`/sign-in?login=<login-name>` link fills the name, never the password or permissions. No subdomain is required.
+Users sign in at one URL with a unique login name, usually their email. Contact email may be shared by different accounts.
 
-Identity owns the placement catalog, and dealership APIs/workers resolve profile references against server-controlled
-configuration. Existing Northwind and City data remains on `shared`; dedicated placement does not remove dealer or
-location filters. Identity, sessions and documents remain shared under their existing service ownership. Authenticated
-requests validate placement before handlers and caches, and cached business values include the placement revision.
-
-Aspire supplies a private catalog service key automatically. Deployments set matching `TenantCatalog__ServiceKey`
-(identity) and `TENANT_CATALOG_KEY` (dealership APIs/workers). `TENANT_DATABASE_PROFILES` optionally supplies named
-connection strings through deployment secrets. Active pool sets share a bounded connection budget; they are not
-allocated once per dealer. Dedicated databases are provisioned/migrated explicitly and activated with a fenced cutover.
-
-See [tenant configuration and cutover](docs/tenant-placement.md). Branch-specific exercise and query/filter behavior
-is preserved; these changes do not copy final's completed export exercise into an earlier lab.
+See [architecture and configuration details](docs/tenant-placement.md).
 
 ## Setup
+
+Upgrading from PostgreSQL 18? Restore a logical dump into the PostgreSQL 19 volume. The old volume is kept.
 
 Once: open a terminal, get the code, run the setup script, check. The script installs everything Acme DMS needs and skips
 anything you already have, so it is safe to run again.
@@ -566,9 +549,3 @@ If identity-api ever cannot open the signing key in use (its Data Protection key
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
-
-PostgreSQL 19 uses a new data volume; restore older data through a logical dump/restore. Existing PostgreSQL 18 volumes are retained.
-
-This refresh uses the approved one-time seven-day release-age exception; `bunfig.toml` retains the normal seven-day rule for future updates.
-
-See [tenant placement validation and benchmark evidence](https://github.com/ZafarAli110/acme-dms/blob/final/docs/evidence/tenant-placement.md). Performance measurements cover final's application workload; this branch keeps its own workshop features and query behavior.
