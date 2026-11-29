@@ -1,6 +1,6 @@
 # Tenant placement foundation
 
-Status: implementation verified; authorized maintained-branch publication in progress. Runtime rollout published on main, final and all 13 lab branches.
+Status: implementation and authorized publication complete. Stack and tenant architecture upgrades are published on main, final and all 13 lab branches.
 Architecture branch: feature/tenant-placement, based on updated final (0380f1d).
 
 ## Objective
@@ -143,3 +143,5 @@ implemented. Registration/authorization uses the dealer FK and token IDs, never 
 
 - Repeated production comparison: paired candidate p95 within 2% of baseline across three matched rounds; zero failed responses, 43 busy in a shared third-round spike. Standalone 600/s: 18,000/18,000 successful on both, zero busy/errors; baseline p95 29.3 ms, candidate 27.6 ms. Retained completed overload results and limits in docs/benchmarks/tenant-placement-paired.json.
 - Compatibility context is limited to tenant identity and disconnect checks; final-only idempotency/request-budget helpers are excluded from main/labs.
+
+- Publication verified against all 17 remote heads (15 maintained branches and two scoped upgrade branches). Main retains its original workshop features/harness. Regular development stack restored: all 15 resources healthy, no error traces, authenticated customer read 200. Temporary checkouts/clones removed; the user's other worktrees preserved.
