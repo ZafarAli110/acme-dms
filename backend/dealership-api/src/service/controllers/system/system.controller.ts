@@ -36,7 +36,7 @@ export class SystemController {
 
   /** Who the API thinks you are at the selected location: handy when a permission check surprises you. */
   @Get("user-context")
-  public findUserContextAsync(@CurrentUser() userContext: UserContext): Promise<UserContextResponseDto> {
-    return this._getUserContextQueryHandler.executeAsync(userContext);
+  public findUserContext(@CurrentUser() userContext: UserContext): UserContextResponseDto {
+    return this._getUserContextQueryHandler.execute(userContext);
   }
 }

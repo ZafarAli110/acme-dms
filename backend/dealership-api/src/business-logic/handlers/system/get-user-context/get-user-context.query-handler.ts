@@ -6,7 +6,7 @@ import type { UserContextResponseDto } from "#dto/system/user-context-response.d
 /** Echoes who the API thinks is calling. Handy for checking tokens, locations and permissions end to end. */
 @Injectable()
 export class GetUserContextQueryHandler implements IGetUserContextQueryHandler {
-  public async executeAsync(userContext: UserContext): Promise<UserContextResponseDto> {
+  public execute(userContext: UserContext): UserContextResponseDto {
     return {
       userId: userContext.userId,
       dealerId: userContext.dealerId,

@@ -7,6 +7,7 @@
 //   bun run seed:bulk 50000 20000 10000   smaller, for a quick look
 import { SQL } from "bun";
 import { resourceUrl } from "./running-system";
+import { demoDealerDatabaseAsync } from "./dealer-databases";
 
 const DEV_USER = "acme";
 const DEV_PASSWORD = "acme";
@@ -126,7 +127,8 @@ function textArray(values: string[]): string {
 }
 
 const postgres = new URL(resourceUrl("postgres", "tcp").replace("tcp://", "http://"));
-const sql = new SQL(`postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/dealership`);
+const { name: database } = await demoDealerDatabaseAsync("maria");
+const sql = new SQL(`postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/${database}`);
 
 /** `first` is where the location's run of row numbers starts, so each rooftop gets different people. */
 async function seedLocationAsync(locationId: string, name: string, first: number, count: number): Promise<void> {
