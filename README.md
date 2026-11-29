@@ -74,7 +74,7 @@ Demo users, all with the password `Acme123!`:
 ## Tenant placement and login
 
 Each dealer company is a tenant, with its own locations and user accounts. Sign-in, sessions and documents use shared
-services. Business data can use a shared or dedicated company database; the demo companies currently share one.
+services. Each company has a dedicated business database; Northwind and City use separate databases in the same PostgreSQL instance.
 
 Users sign in at one URL with a unique login name, usually their email. Contact email may be shared by different accounts.
 

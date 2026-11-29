@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128225031_AllowSharedContactEmail";
+    public override string LastMigrationId => "20261129085414_DedicatedDealerDefaults";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -48,7 +48,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
-                    .HasDefaultValue("shared")
+                    .HasDefaultValue("unassigned")
                     .HasColumnName("database_profile");
 
                 b.Property<DateTimeOffset?>("DeletedAt")
@@ -81,7 +81,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
-                    .HasDefaultValue("ready")
+                    .HasDefaultValue("moving")
                     .HasColumnName("placement_state");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
@@ -94,6 +94,11 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_dealers");
+
+                b.HasIndex("DatabaseProfile")
+                    .IsUnique()
+                    .HasDatabaseName("ix_dealers_database_profile")
+                    .HasFilter("database_profile NOT IN ('shared', 'unassigned')");
 
                 b.ToTable("dealers", t =>
                     {

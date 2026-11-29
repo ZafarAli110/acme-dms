@@ -28,12 +28,13 @@ public sealed class IdentityDbContext : DbContext
 
         modelBuilder.Entity<Dealer>(dealer =>
         {
-            dealer.Property(d => d.DatabaseProfile).HasMaxLength(64).HasDefaultValue("shared");
+            dealer.Property(d => d.DatabaseProfile).HasMaxLength(64).HasDefaultValue("unassigned");
             dealer.Property(d => d.PlacementRevision).HasDefaultValue(1L).IsConcurrencyToken();
-            dealer.Property(d => d.PlacementState).HasMaxLength(20).HasDefaultValue("ready");
+            dealer.Property(d => d.PlacementState).HasMaxLength(20).HasDefaultValue("moving");
             dealer.ToTable(table => table.HasCheckConstraint("ck_dealers_placement",
                 "placement_revision > 0 AND placement_state IN ('ready', 'suspended', 'moving') AND database_profile ~ '^[a-z][a-z0-9-]{0,63}$'"));
             dealer.Property(d => d.Name).HasMaxLength(200);
+            dealer.HasIndex(d => d.DatabaseProfile).IsUnique().HasFilter("database_profile NOT IN ('shared', 'unassigned')");
             dealer.ToTable(table => table.HasCheckConstraint("ck_dealers_deleted", "is_deleted = (deleted_at IS NOT NULL) AND is_deleted = (deleted_by IS NOT NULL)"));
             dealer.HasQueryFilter(d => !d.IsDeleted);
         });
