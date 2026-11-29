@@ -35,8 +35,8 @@ public sealed class TenantPlacementTests
         var dealer = new Dealer { Name = "New client" };
         database.Dealers.Add(dealer);
         await database.SaveChangesAsync(TestContext.CancellationToken);
-        Assert.AreEqual("shared", dealer.DatabaseProfile);
-        Assert.AreEqual("ready", dealer.PlacementState);
+        Assert.AreEqual("unassigned", dealer.DatabaseProfile);
+        Assert.AreEqual("moving", dealer.PlacementState);
         Assert.AreEqual(1L, dealer.PlacementRevision);
 
         await using var second = TestPostgres.Reopen(database);
@@ -77,7 +77,7 @@ public sealed class TenantPlacementTests
         Assert.AreEqual("no-store", allowed.Headers.CacheControl?.ToString());
         var rows = await allowed.Content.ReadFromJsonAsync<TenantPlacement[]>(TestContext.CancellationToken);
         Assert.HasCount(1, rows!);
-        Assert.AreEqual("shared", rows![0].ProfileId);
+        Assert.AreEqual("unassigned", rows![0].ProfileId);
         var body = await allowed.Content.ReadAsStringAsync(TestContext.CancellationToken);
         Assert.DoesNotContain("password", body);
         Assert.DoesNotContain("connectionString", body);
@@ -90,4 +90,14 @@ public sealed class TenantPlacementTests
         database.Dealers.Add(new Dealer { Name = "Invalid", DatabaseProfile = "client-supplied/connection" });
         await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.CancellationToken));
     }
+    [TestMethod]
+    public async Task DedicatedProfile_CannotBeAssignedToTwoDealers()
+    {
+        await using var database = new IdentityDbContext(await TestPostgres.NewDatabaseAsync(TestContext.CancellationToken));
+        database.Dealers.Add(new Dealer { Name = "First", DatabaseProfile = "dealer-one" });
+        await database.SaveChangesAsync(TestContext.CancellationToken);
+        database.Dealers.Add(new Dealer { Name = "Second", DatabaseProfile = "dealer-one" });
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.CancellationToken));
+    }
+
 }
