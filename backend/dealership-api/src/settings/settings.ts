@@ -13,9 +13,12 @@
 
 /** Injection token for `Settings`: classes take them through their constructor, as .NET classes take IOptions<T>. */
 export const SETTINGS = Symbol("Settings");
+const TENANT_CONNECTION_PREFIX = "ConnectionStrings__tenant-";
 
 /** The environment variables dealership-api reads. Aspire sets the connection strings and service addresses. */
 export interface Environment {
+  readonly [name: `ConnectionStrings__tenant-${string}`]: string | undefined;
+  TENANT_DATABASE_WEIGHTS?: string;
   TENANT_CATALOG_KEY?: string;
   TENANT_DATABASE_PROFILES?: string;
   /** The port to listen on (Aspire sets it). */
@@ -47,6 +50,7 @@ export interface Environment {
 export interface Settings {
   tenantCatalogKey: string | null;
   tenantDatabaseProfiles: Readonly<Record<string, string>>;
+  tenantDatabaseWeights: Readonly<Record<string, number>>;
   port: number;
   logLevel: string;
   /** How long a request may take: then it is answered 504 and the calls it made to other services are cancelled. */
@@ -70,7 +74,8 @@ export interface Settings {
 export function readSettings(environment: Environment): Settings {
   return {
     tenantCatalogKey: environment.TENANT_CATALOG_KEY ?? null,
-    tenantDatabaseProfiles: readDatabaseProfiles(environment.TENANT_DATABASE_PROFILES),
+    tenantDatabaseProfiles: configuredDatabaseProfiles(environment),
+    tenantDatabaseWeights: readDatabaseWeights(environment.TENANT_DATABASE_WEIGHTS),
     port: readWholeNumber("PORT", environment.PORT, 3000),
     logLevel: environment.LOG_LEVEL ?? "info",
     requestTimeoutMs: readDuration("REQUEST_TIMEOUT", environment.REQUEST_TIMEOUT, "30s"),
@@ -134,22 +139,70 @@ function readDuration(variable: keyof Environment, value: string | undefined, fa
 export const settings: Settings = readSettings(process.env);
 
 function readDatabaseProfiles(value: string | undefined): Readonly<Record<string, string>> {
-  if (value === undefined) return {};
+  if (value === undefined) {
+    return {};
+  }
   let profiles: unknown;
   try {
     profiles = JSON.parse(value);
   } catch {
     throw new Error("TENANT_DATABASE_PROFILES must be a valid JSON object; profile values are secrets.");
   }
-  if (typeof profiles !== "object" || profiles === null || Array.isArray(profiles))
+  if (typeof profiles !== "object" || profiles === null || Array.isArray(profiles)) {
     throw new Error("TENANT_DATABASE_PROFILES must be a JSON object.");
+  }
   const entries = Object.entries(profiles);
   if (
     entries.length > 10_000 ||
     entries.some(
       ([id, url]) => id === "shared" || !/^[a-z][a-z0-9-]{0,63}$/.test(id) || typeof url !== "string" || !url,
     )
-  )
+  ) {
     throw new Error("TENANT_DATABASE_PROFILES accepts up to 10000 named profiles other than shared.");
+  }
   return Object.freeze(Object.fromEntries(entries)) as Readonly<Record<string, string>>;
+}
+
+export function configuredDatabaseProfiles(environment: Environment): Readonly<Record<string, string>> {
+  const profiles = { ...readDatabaseProfiles(environment.TENANT_DATABASE_PROFILES) };
+  for (const [name, value] of Object.entries(environment)) {
+    if (!name.startsWith(TENANT_CONNECTION_PREFIX) || !value) {
+      continue;
+    }
+    const id = name.slice(TENANT_CONNECTION_PREFIX.length);
+    if (
+      typeof value !== "string" ||
+      !/^[a-z][a-z0-9-]{0,63}$/.test(id) ||
+      id === "shared" ||
+      Object.hasOwn(profiles, id)
+    ) {
+      throw new Error("Invalid or duplicate dedicated database profile.");
+    }
+    profiles[id] = value;
+  }
+  return Object.freeze(profiles);
+}
+
+function readDatabaseWeights(value: string | undefined): Readonly<Record<string, number>> {
+  if (!value) {
+    return {};
+  }
+  const weights: unknown = JSON.parse(value);
+  if (typeof weights !== "object" || weights === null || Array.isArray(weights)) {
+    throw new Error("TENANT_DATABASE_WEIGHTS must be a JSON object of positive integer weights.");
+  }
+  const entries = Object.entries(weights);
+  if (
+    entries.some(
+      ([id, weight]) =>
+        !/^[a-z][a-z0-9-]{0,63}$/.test(id) ||
+        typeof weight !== "number" ||
+        !Number.isSafeInteger(weight) ||
+        weight < 1 ||
+        weight > 1000,
+    )
+  ) {
+    throw new Error("TENANT_DATABASE_WEIGHTS accepts profile weights from 1 to 1000.");
+  }
+  return Object.freeze(Object.fromEntries(entries)) as Readonly<Record<string, number>>;
 }
