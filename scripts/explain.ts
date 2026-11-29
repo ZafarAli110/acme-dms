@@ -7,10 +7,11 @@
 // nothing can change. Use it to back a performance finding with the plan instead of a guess or a stopwatch.
 import { SQL } from "bun";
 import { resourceUrl } from "./running-system";
+import { demoDealerDatabaseAsync } from "./dealer-databases";
 
 const DEV_USER = "acme";
 const DEV_PASSWORD = "acme";
-const DATABASES = ["dealership", "identity", "documents"];
+const DATABASES = ["dealership", "dealership_northwind", "dealership_city", "identity", "documents"];
 
 function usage(message: string): never {
   console.error(`${message}\n\nUsage: bun run sql:explain [--db <${DATABASES.join("|")}>] "<select …>"`);
@@ -34,6 +35,9 @@ if (query.includes(";")) {
   usage("One query only: no ; inside it.");
 }
 
+if (database === "dealership") {
+  database = (await demoDealerDatabaseAsync()).name;
+}
 const postgres = new URL(resourceUrl("postgres", "tcp").replace("tcp://", "http://"));
 const sql = new SQL(`postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/${database}`);
 const connection = await sql.reserve();
