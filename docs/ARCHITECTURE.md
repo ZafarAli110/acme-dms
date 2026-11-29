@@ -1,8 +1,11 @@
 # Architecture
 
-Acme DMS is a dealership management system. One deployment serves many clients, each a **dealer** (dealer group),
-with its **locations** (physical sites, "rooftops"). Every dealer's data shares the same databases, marked with
-`dealer_id`; `standards/multi-tenancy.md` explains what that means for data. People hold a **role per location**; roles grant **permissions**.
+One deployment serves separate dealer companies, each with one or more locations ("rooftops"). Shared identity
+owns the dealer placement catalog. Gateway sessions and document storage are shared service-owned databases.
+Dealership APIs and workers validate placement and resolve server-controlled profile references to a shared or
+dedicated company database. Existing demo dealers remain on `shared`; no tenant data is moved automatically.
+Dealer ownership and location access rules apply to both placement types. See [tenant placement](tenant-placement.md)
+for provisioning, profile configuration and controlled cutovers.
 
 ## Services
 
@@ -56,7 +59,7 @@ The web app holds no token. The gateway is its backend (the "backend for fronten
 identity-api, keeps what identity-api issues in a session of its own, and gives the browser only that session's id, in a
 cookie. Scripts and tests call the services with a token of their own, as before.
 
-**Signing in.** The page posts the email and password to `POST /api/session` (the gateway), which asks identity-api
+**Signing in.** The page posts the login name (usually an email) and password to `POST /api/session` (the gateway), which asks identity-api
 (`POST /v1/tokens`). identity-api checks the password and issues:
 
 - **The access token**: a signed JWT, what every service checks. It lives **15 minutes** (`TokenSettings.LifetimeSeconds`)
