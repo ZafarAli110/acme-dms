@@ -18,7 +18,9 @@ for (const width of [1440, 1024]) {
       context.fillStyle = "#112233";
       context.font = "48px sans-serif";
       context.fillText("e2e — full resolution photo with sharp text", 80, 120);
-      for (let x = 80; x < 2300; x += 12) context.fillRect(x, 200, 1, 1000);
+      for (let x = 80; x < 2300; x += 12) {
+        context.fillRect(x, 200, 1, 1000);
+      }
       return canvas.toDataURL("image/png").split(",")[1]!;
     });
     const png = Buffer.from(base64, "base64");
