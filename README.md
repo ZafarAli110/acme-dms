@@ -1,7 +1,7 @@
 # Acme DMS
 
 Dealership management system: parts, stock, customers and documents for dealer groups. One deployment serves several
-dealers from the same databases; each dealer has one or more locations ("rooftops").
+dealers through shared services and shared or dedicated business databases; each dealer has one or more locations ("rooftops").
 
 | Dealer           | Locations                      |
 | ---------------- | ------------------------------ |
@@ -71,38 +71,19 @@ Demo users, all with the password `Acme123!`:
 | `bun run docs:check`            | Docs still match the repository   |
 | `bun run hooks`                 | Turn on the pre-commit check      |
 
+## Tenant placement and login
+
+Each dealer company is a tenant, with its own locations and user accounts. Sign-in, sessions and documents use shared
+services. Business data can use a shared or dedicated company database; the demo companies currently share one.
+
+Users sign in at one URL with a unique login name, usually their email. Contact email may be shared by different accounts.
+
+See [architecture and configuration details](https://github.com/ZafarAli110/acme-dms/blob/final/docs/tenant-placement.md).
+
+## Upgrading existing data
+
+Upgrading from PostgreSQL 18? Restore a logical dump into the PostgreSQL 19 volume. The old volume is kept.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
-
-PostgreSQL 19 uses a new data volume; restore older data through a logical dump/restore. Existing PostgreSQL 18 volumes are retained.
-
-This refresh uses the approved one-time seven-day release-age exception; `bunfig.toml` retains the normal seven-day rule for future updates.
-
-## Tenant placement and login
-
-A dealer group is one company and one tenant; its rooftops are locations within that company. Each user account
-belongs to one dealer company. There is no cross-company dealership chooser or switcher. Login uses shared identity:
-each account has a globally unique login name, usually its email address. Contact email is communication data and may repeat within or across companies. Identity authenticates the specified login name, and its signed token fixes `dealer_id`.
-The browser carries a session cookie; the gateway forwards the server-held token. A client cannot select a dealer
-with a request header, query parameter or body. `x-location-id` selects only a location granted by that token.
-
-Registration binds each account to its company and assigns a unique login name. Existing accounts retain their email
-as their login name. If contact email is shared by accounts at different companies, they receive different login names;
-passwords are checked for the specified account only. One common sign-in URL is sufficient. An optional
-`/sign-in?login=<login-name>` link fills the name, never the password or permissions. No subdomain is required.
-
-Identity owns the placement catalog, and dealership APIs/workers resolve profile references against server-controlled
-configuration. Existing Northwind and City data remains on `shared`; dedicated placement does not remove dealer or
-location filters. Identity, sessions and documents remain shared under their existing service ownership. Authenticated
-requests validate placement before handlers and caches, and cached business values include the placement revision.
-
-Aspire supplies a private catalog service key automatically. Deployments set matching `TenantCatalog__ServiceKey`
-(identity) and `TENANT_CATALOG_KEY` (dealership APIs/workers). `TENANT_DATABASE_PROFILES` optionally supplies named
-connection strings through deployment secrets. Active pool sets share a bounded connection budget; they are not
-allocated once per dealer. Dedicated databases are provisioned/migrated explicitly and activated with a fenced cutover.
-
-See the tenant configuration and cutover guide on `main`. Branch-specific exercise and query/filter behavior
-is preserved; these changes do not copy final's completed export exercise into an earlier lab.
-
-See [tenant placement validation and benchmark evidence](https://github.com/ZafarAli110/acme-dms/blob/final/docs/evidence/tenant-placement.md). Performance measurements cover final's application workload; this branch keeps its own workshop features and query behavior.
