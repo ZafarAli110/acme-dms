@@ -14,7 +14,7 @@ never by reading identity tables directly. These rules apply to every table in a
   `OnModelCreating`. When something must carry the new id in the same transaction (an outbox message), save, then
   write it, then commit (`IUnitOfWork.ExecuteInTransactionAsync`).
 - Every business row has `dealer_id`, and location-owned rows also have `location_id` (`standards/multi-tenancy.md`).
-  Many dealers share the dealership database.
+  Each dealer has a dedicated business database; dealer and location checks still apply.
 - A moment is `timestamptz` (UTC); a calendar day with no time is `date` (`standards/coding-standards.md`, "Time").
 - Money is `numeric(12,2)`, never a float.
 
@@ -75,9 +75,9 @@ Business rows are never removed; a delete sets `is_deleted`, `deleted_at` and `d
   committing it. A table is declared with `snakeCase.table(…)` (Drizzle 1.0), so a column is written by its property
   (`dealerId: uuid().notNull()` is the column `dealer_id`) and no name is repeated. Each migration is a folder
   `<timestamp>_<name>/` with its `migration.sql` and `snapshot.json`; never edit one that has run. Migrations live in `persistence/migrations/drizzle/`. .NET: EF Core migrations in the Persistence
-  project (`dotnet ef migrations add <Name>`). Every service applies its migrations when it starts;
-  `bun run db:migrate` applies dealership-api's without starting it. Dedicated dealership profiles are migrated
-  explicitly before activation; API startup migrates shared only (`../tenant-placement.md`).
+  project (`dotnet ef migrations add <Name>`). The .NET services apply their migrations when they start. The tenant deployment job applies dealership migrations
+  to every dedicated database before APIs/workers start; `bun run db:migrate` supports an explicit store without
+  starting the API (`../tenant-placement.md`).
 - A migration that adds a `NOT NULL` column to a table with data backfills it from data the row already has (see
   .NET's `AuditColumns` migration), and has a working `down`.
 - Never edit a migration that has run anywhere else; add a new one.

@@ -11,10 +11,11 @@
 // for every value), so one line is one shape of query, whatever the values. Read-only apart from the reset.
 import { SQL } from "bun";
 import { resourceUrl } from "./running-system";
+import { demoDealerDatabaseAsync } from "./dealer-databases";
 
 const DEV_USER = "acme";
 const DEV_PASSWORD = "acme";
-const DATABASES = ["dealership", "identity", "documents", "gateway"];
+const DATABASES = ["dealership", "dealership_northwind", "dealership_city", "identity", "documents", "gateway"];
 const USAGE = `Usage: bun run sql:top [--db <${DATABASES.join("|")}>] [--limit N] [--reset]`;
 
 let database = "dealership";
@@ -39,10 +40,15 @@ if (!DATABASES.includes(database) || !Number.isInteger(limit) || limit < 1) {
   process.exit(1);
 }
 
+if (database === "dealership") {
+  database = (await demoDealerDatabaseAsync()).name;
+}
 const postgres = new URL(resourceUrl("postgres", "tcp").replace("tcp://", "http://"));
 const sql = new SQL(`postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/${database}`);
+await using cleanup = new AsyncDisposableStack();
+cleanup.defer(() => sql.close());
 
-try {
+{
   const [loaded] = (await sql`select current_setting('shared_preload_libraries') as libraries`) as {
     libraries: string;
   }[];
@@ -87,6 +93,4 @@ try {
       );
     }
   }
-} finally {
-  await sql.close();
 }

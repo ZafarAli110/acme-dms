@@ -8,6 +8,7 @@
 //   bun run seed:bulk 50000 20000 10000   smaller, for a quick look (a fourth number: the parts, 60000 by default)
 import { SQL } from "bun";
 import { resourceUrl } from "./running-system";
+import { demoDealerDatabaseAsync } from "./dealer-databases";
 
 const DEV_USER = "acme";
 const DEV_PASSWORD = "acme";
@@ -129,7 +130,10 @@ function textArray(values: string[]): string {
 }
 
 const postgres = new URL(resourceUrl("postgres", "tcp").replace("tcp://", "http://"));
-const sql = new SQL(`postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/dealership`);
+const { name: database } = await demoDealerDatabaseAsync("maria");
+const sql = new SQL(`postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/${database}`);
+await using cleanup = new AsyncDisposableStack();
+cleanup.defer(() => sql.close());
 
 /** `first` is where the location's run of row numbers starts, so each rooftop gets different people. */
 async function seedLocationAsync(locationId: string, name: string, first: number, count: number): Promise<void> {
@@ -253,4 +257,3 @@ await seedLocationAsync(RIVERSIDE, "Riverside", 10_000_001, riverside);
 await seedLocationAsync(WESTGATE, "Westgate", 20_000_001, westgate);
 await seedCatalogueAsync(catalogue);
 await sql.unsafe("ANALYZE customers, parts, part_inventories");
-await sql.close();

@@ -2,8 +2,9 @@
 
 One deployment serves separate dealer companies, each with one or more locations ("rooftops"). Shared identity
 owns the dealer placement catalog. Gateway sessions and document storage are shared service-owned databases.
-Dealership APIs and workers validate placement and resolve server-controlled profile references to a shared or
-dedicated company database. Existing demo dealers remain on `shared`; no tenant data is moved automatically.
+Dealership APIs and workers validate placement and resolve each dealer to its dedicated business database.
+Northwind and City have separate databases within the same PostgreSQL instance. The startup deployment job migrates
+and verifies these stores before business processes start; the old shared store is retained only for rollback and health.
 Dealer ownership and location access rules apply to both placement types. See [tenant placement](tenant-placement.md)
 for provisioning, profile configuration and controlled cutovers.
 

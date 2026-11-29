@@ -212,7 +212,9 @@ export class GetCustomerListQueryHandler implements IGetCustomerListQueryHandler
   }
 
   private async readItemsAsync(ids: string[]): Promise<CustomerListItemRow[]> {
-    if (ids.length === 0) return [];
+    if (ids.length === 0) {
+      return [];
+    }
     await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
     return await work.db.select(CUSTOMER_LIST_ITEM_COLUMNS).from(customers).where(inArray(customers.id, ids));
   }
@@ -232,9 +234,10 @@ export class GetCustomerListQueryHandler implements IGetCustomerListQueryHandler
   ): Promise<FoundPage> {
     await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true, asOwner: true });
     const scoped = ownerScoped(dealerId, locationId, where);
-    return asked.bestFirst
+    const found = asked.bestFirst
       ? await findBestFirstPageAsync(work.db, scoped, asked, asked.bestFirst)
       : await findPageAsync(work.db, scoped, asked, searching);
+    return { ...found, itemRows: null };
   }
 }
 
@@ -255,13 +258,15 @@ interface AskedPage {
 
 /** A page's rows (ids and sort keys), the rows its next and previous cursors start from, and a search's path. */
 interface FoundPage {
-  /** Present only when rows have already been read under the request role, never for owner-found IDs. */
-  itemRows?: CustomerListItemRow[];
+  /** Null until rows have been read under the request role; owner-found IDs never populate this field. */
+  itemRows: CustomerListItemRow[] | null;
   rows: KeyedRow[];
   next: KeyedRow | null;
   previous: KeyedRow | null;
   path: SearchPath | null;
 }
+
+type FoundKeysPage = Omit<FoundPage, "itemRows">;
 
 /**
  * A page's ids and sort keys, one more than the page to know whether another follows. No count: the total is the count
@@ -273,7 +278,7 @@ async function findPageAsync(
   where: SQL | undefined,
   asked: AskedPage,
   searching = false,
-): Promise<FoundPage> {
+): Promise<FoundKeysPage> {
   const { spec, move, page, pageSize } = asked;
   const from = move && !("last" in move) ? asked.codec.decode("after" in move ? move.after : move.before) : null;
   const path = searching ? (from?.path ?? (await searchPathAsync(db, where, asked.search))) : null;
@@ -327,7 +332,7 @@ async function findBestFirstPageAsync(
   where: SQL | undefined,
   asked: AskedPage,
   bestFirst: { word: string; scope: SQL | undefined },
-): Promise<FoundPage> {
+): Promise<FoundKeysPage> {
   const { spec, move, page, pageSize } = asked;
   const cursor = move && !("last" in move) ? asked.codec.decode("after" in move ? move.after : move.before) : null;
   let path: SearchPath | null = cursor?.path ?? null;

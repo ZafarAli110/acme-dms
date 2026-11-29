@@ -14,6 +14,7 @@
   (`service/…`), `Middleware/` in .NET (`Acme.ServiceDefaults`). What they use (decorators, settings, DTOs) stays with
   its concern: `authentication/`, `authorization/`, `problem-details/`.
 - Private fields start with `_`; methods never do.
+- Always use braces for control-flow blocks, including single-line `if`, `else` and loops.
 - Class members always say `public` or `private` (constructors too). Methods are methods, never arrow-function
   properties; where a method is passed as a callback, wrap it at that point (`(listener) => kernel.subscribe(listener)`)
   or in a small named function.

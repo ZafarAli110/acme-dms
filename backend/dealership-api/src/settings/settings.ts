@@ -17,9 +17,11 @@ import { join } from "node:path";
 
 /** Injection token for `Settings`: classes take them through their constructor, as .NET classes take IOptions<T>. */
 export const SETTINGS = Symbol("Settings");
+const TENANT_CONNECTION_PREFIX = "ConnectionStrings__tenant-";
 
 /** The environment variables dealership-api reads. Aspire sets the connection strings and service addresses. */
 export interface Environment {
+  readonly [name: `ConnectionStrings__tenant-${string}`]: string | undefined;
   /** The port to listen on (Aspire sets it). */
   PORT?: string;
   /** pino's level: trace, debug, info, warn, error. */
@@ -39,6 +41,7 @@ export interface Environment {
   TENANT_CATALOG_KEY?: string;
   /** Additional profile-id to connection-string mappings, JSON; deployment secrets, never client input. */
   TENANT_DATABASE_PROFILES?: string;
+  TENANT_DATABASE_WEIGHTS?: string;
   /** Aspire: the dealership database, as a .NET connection string. */
   ConnectionStrings__dealership?: string;
   /** Aspire: RabbitMQ's address. */
@@ -81,8 +84,10 @@ export interface Environment {
 }
 
 export interface Settings {
+  databaseWorkload: "api" | "worker";
   tenantCatalogKey: string | null;
   tenantDatabaseProfiles: Readonly<Record<string, string>>;
+  tenantDatabaseWeights: Readonly<Record<string, number>>;
   databaseReadDriver: "pg" | "pg-split" | "native";
   port: number;
   logLevel: string;
@@ -132,11 +137,14 @@ export interface Settings {
 
 export function readSettings(environment: Environment): Settings {
   const databaseReadDriver = environment.DATABASE_READ_DRIVER ?? "pg";
-  if (databaseReadDriver !== "pg" && databaseReadDriver !== "native" && databaseReadDriver !== "pg-split")
+  if (databaseReadDriver !== "pg" && databaseReadDriver !== "native" && databaseReadDriver !== "pg-split") {
     throw new Error("DATABASE_READ_DRIVER must be pg, pg-split or native");
+  }
   return {
+    databaseWorkload: "api",
     tenantCatalogKey: environment.TENANT_CATALOG_KEY ?? null,
-    tenantDatabaseProfiles: readDatabaseProfiles(environment.TENANT_DATABASE_PROFILES),
+    tenantDatabaseProfiles: configuredDatabaseProfiles(environment),
+    tenantDatabaseWeights: readDatabaseWeights(environment.TENANT_DATABASE_WEIGHTS),
     port: readWholeNumber("PORT", environment.PORT, 3000),
     logLevel: environment.LOG_LEVEL ?? "info",
     databaseReadDriver,
@@ -146,11 +154,9 @@ export function readSettings(environment: Environment): Settings {
       environment.DATABASE_STATEMENT_TIMEOUT,
       "30s",
     ),
-    // 12 a copy (8 for lists, 4 for saves). ACME-121 chose 5 while each query cost Postgres tens of milliseconds of
-    // CPU: then more connections only queued more work on its cores (at 300 a second, 40 left 8,059 unanswered).
-    // Since ACME-129 a query costs one to five: requests waited for a connection while Postgres used 4 of its 10
-    // cores (600 a second: p95 570 ms, 3.5 queries running at a time on 16 connections).
-    databaseMaxConnections: readWholeNumber("DATABASE_MAX_CONNECTIONS", environment.DATABASE_MAX_CONNECTIONS, 12),
+    // Seventeen business connections across active dealer stores: the demo gives Northwind ten read slots and
+    // City two. Separate health/cancellation pools add five controls for the active pair (22 total per process).
+    databaseMaxConnections: readWholeNumber("DATABASE_MAX_CONNECTIONS", environment.DATABASE_MAX_CONNECTIONS, 17),
     databaseConnectionTimeoutMs: readDuration(
       "DATABASE_CONNECTION_TIMEOUT",
       environment.DATABASE_CONNECTION_TIMEOUT,
@@ -243,22 +249,71 @@ function readDuration(variable: keyof Environment, value: string | undefined, fa
 export const settings: Settings = readSettings(process.env);
 
 function readDatabaseProfiles(value: string | undefined): Readonly<Record<string, string>> {
-  if (value === undefined) return {};
+  if (value === undefined) {
+    return {};
+  }
   let profiles: unknown;
   try {
     profiles = JSON.parse(value);
   } catch {
     throw new Error("TENANT_DATABASE_PROFILES must be a valid JSON object; profile values are secrets.");
   }
-  if (typeof profiles !== "object" || profiles === null || Array.isArray(profiles))
+  if (typeof profiles !== "object" || profiles === null || Array.isArray(profiles)) {
     throw new Error("TENANT_DATABASE_PROFILES must be a JSON object.");
+  }
   const entries = Object.entries(profiles);
   if (
     entries.length > 10_000 ||
     entries.some(
       ([id, url]) => id === "shared" || !/^[a-z][a-z0-9-]{0,63}$/.test(id) || typeof url !== "string" || !url,
     )
-  )
+  ) {
     throw new Error("TENANT_DATABASE_PROFILES accepts up to 10000 named profiles other than shared.");
+  }
   return Object.freeze(Object.fromEntries(entries)) as Readonly<Record<string, string>>;
+}
+
+/** Aspire references avoid embedding connection strings in JSON; production may supply the existing JSON secret. */
+export function configuredDatabaseProfiles(environment: Environment): Readonly<Record<string, string>> {
+  const profiles = { ...readDatabaseProfiles(environment.TENANT_DATABASE_PROFILES) };
+  for (const [name, value] of Object.entries(environment)) {
+    if (!name.startsWith(TENANT_CONNECTION_PREFIX) || !value) {
+      continue;
+    }
+    const id = name.slice(TENANT_CONNECTION_PREFIX.length);
+    if (
+      typeof value !== "string" ||
+      !/^[a-z][a-z0-9-]{0,63}$/.test(id) ||
+      id === "shared" ||
+      Object.hasOwn(profiles, id)
+    ) {
+      throw new Error("Invalid or duplicate dedicated database profile.");
+    }
+    profiles[id] = value;
+  }
+  return Object.freeze(profiles);
+}
+
+function readDatabaseWeights(value: string | undefined): Readonly<Record<string, number>> {
+  if (!value) {
+    return {};
+  }
+  const weights: unknown = JSON.parse(value);
+  if (typeof weights !== "object" || weights === null || Array.isArray(weights)) {
+    throw new Error("TENANT_DATABASE_WEIGHTS must be a JSON object of positive integer weights.");
+  }
+  const entries = Object.entries(weights);
+  if (
+    entries.some(
+      ([id, weight]) =>
+        !/^[a-z][a-z0-9-]{0,63}$/.test(id) ||
+        typeof weight !== "number" ||
+        !Number.isSafeInteger(weight) ||
+        weight < 1 ||
+        weight > 1000,
+    )
+  ) {
+    throw new Error("TENANT_DATABASE_WEIGHTS accepts profile weights from 1 to 1000.");
+  }
+  return Object.freeze(Object.fromEntries(entries)) as Readonly<Record<string, number>>;
 }

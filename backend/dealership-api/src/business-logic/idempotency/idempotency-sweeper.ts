@@ -12,14 +12,16 @@ const SWEEP_MS = 10 * 60_000;
  */
 @Injectable()
 export class IdempotencySweeper implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly _fleet: DatabaseFleet | null;
   private readonly _logger = new Logger(IdempotencySweeper.name);
   private readonly _records: IdempotencyRecords;
   private _timer: NodeJS.Timeout | null = null;
 
   public constructor(
     records: IdempotencyRecords,
-    @Optional() @Inject(DATABASE_FLEET) private readonly _fleet?: DatabaseFleet,
+    @Optional() @Inject(DATABASE_FLEET) fleet: DatabaseFleet | null = null,
   ) {
+    this._fleet = fleet;
     this._records = records;
   }
 

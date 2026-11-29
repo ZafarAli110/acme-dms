@@ -16,6 +16,7 @@
 // for any values (EXPLAIN GENERIC_PLAN), without row counts or times. Put real values in to measure it.
 import { SQL } from "bun";
 import { DEMO_USERS, callAsync, resourceUrl, signInAsync } from "./running-system";
+import { demoDealerDatabaseAsync } from "./dealer-databases";
 
 const DEV_USER = "acme";
 const DEV_PASSWORD = "acme";
@@ -89,10 +90,16 @@ async function scopeOfAsync(user: string): Promise<Scope> {
 }
 
 const scope = asUser === null ? null : await scopeOfAsync(asUser);
+if (database === "dealership") {
+  database = (await demoDealerDatabaseAsync(asUser ?? "sam")).name;
+}
 const generic = /\$\d/.test(query);
 const postgres = new URL(resourceUrl("postgres", "tcp").replace("tcp://", "http://"));
 const sql = new SQL(`postgres://${DEV_USER}:${DEV_PASSWORD}@${postgres.hostname}:${postgres.port}/${database}`);
+await using cleanup = new AsyncDisposableStack();
+cleanup.defer(() => sql.close());
 const connection = await sql.reserve();
+cleanup.defer(() => connection.release());
 try {
   await connection.unsafe("begin transaction read only");
   if (scope) {
@@ -115,6 +122,4 @@ try {
   process.exitCode = 2;
 } finally {
   await connection.unsafe("rollback");
-  connection.release();
-  await sql.close();
 }

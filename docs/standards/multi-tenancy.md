@@ -2,8 +2,7 @@
 
 Acme DMS is one deployment that serves **many dealers**. A dealer is a client of ours: a dealer group, such as
 Northwind Motors or City Motors, with its **locations** (rooftops: Northwind has Northside, Riverside and Westgate;
-City Motors has Central). Existing dealers share the `shared` dealership database profile. The identity-owned tenant catalog can place a dealer
-group on a dedicated configured profile. Identity, gateway sessions and document storage remain service-owned shared
+City Motors has Central). Every dealer has a dedicated database, selected through the identity-owned placement catalog. Identity, gateway sessions and document storage remain service-owned shared
 databases. Every business row still says whose it is; dedicated placement does not remove RLS or location checks.
 See `docs/tenant-placement.md` for configuration, leases and cutover requirements.
 

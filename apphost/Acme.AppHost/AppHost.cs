@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Hosting;
+
 // Acme DMS local environment. `aspire run` starts everything below and prints the dashboard URL.
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -10,7 +12,7 @@ var username = builder.AddParameter("dev-username", "acme");
 var password = builder.AddParameter("dev-password", "acme", secret: true);
 
 // Infrastructure (containers)
-// Room for every instance's pool: each dealership-api holds up to DATABASE_MAX_CONNECTIONS (12) plus 2 control connections, and the .NET services
+// Room for every instance's pool: each dealership-api holds up to DATABASE_MAX_CONNECTIONS (17) plus 5 control connections, and the .NET services
 // their own. Postgres allows 100 by default.
 // pg_stat_statements: Postgres's own record of which statements took its time (`bun run sql:top`). Loaded at start, so
 // it is an argument here; managed Postgres (Azure, RDS, Cloud SQL) offers the same extension.
@@ -34,7 +36,10 @@ if (builder.Configuration["ACME_PRODUCTION_LIKE"] == "1")
 }
 var tenantCatalogKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 var identityDb = postgres.AddDatabase("identity");
+// Retained as the legacy cutover source and platform health database; business requests never route here.
 var dealershipDb = postgres.AddDatabase("dealership");
+var northwindDb = postgres.AddDatabase("tenant-northwind", "dealership_northwind");
+var cityDb = postgres.AddDatabase("tenant-city", "dealership_city");
 var documentsDb = postgres.AddDatabase("documents");
 // The gateway's own: the browsers' sign-ins (the gateway is the web app's backend, see docs/ARCHITECTURE.md).
 var gatewayDb = postgres.AddDatabase("gateway");
@@ -90,9 +95,23 @@ IResourceBuilder<T> DocumentApi<T>(IResourceBuilder<T> service)
         .WaitFor(rabbitmq)
         .WaitFor(identityApi);
 
+// Schema provisioning and the offline legacy copy complete before any business API/consumer/worker starts.
+// New companies remain moving/unassigned until their own database is configured and provisioned.
+var tenantDatabases = builder.AddExecutable("tenant-databases", "bun", "../../backend/dealership-api", "scripts/provision-tenants.ts")
+    .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
+    .WithEnvironment("TENANT_DATABASE_ASSIGNMENTS", builder.Configuration["TENANT_DATABASE_ASSIGNMENTS"] ?? "{\"10000000-0000-0000-0000-000000000001\":\"northwind\",\"10000000-0000-0000-0000-000000000002\":\"city\"}")
+    .WithEnvironment("TENANT_ALLOW_LEGACY_CUTOVER", builder.Environment.IsDevelopment() ? "1" : "0")
+    .WithReference(identityDb)
+    .WithReference(dealershipDb)
+    .WithReference(northwindDb)
+    .WithReference(cityDb)
+    .WaitFor(identityApi)
+    .WaitFor(northwindDb)
+    .WaitFor(cityDb);
+
 // One key signs every export download link for all dealership-api copies: a link one copy made must open on whichever
 // copy the gateway sends the download to. A deployment sets EXPORT_LINK_KEY; here it lasts until the next start.
-var exportLinkKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+var exportLinkKey = builder.Configuration["EXPORT_LINK_KEY"] ?? Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 
 // The Bun apps run as plain executables: `bun install` at the repo root already installs every workspace.
 // In start:prod every service listens on its own port with nothing in between, as in production: by default Aspire puts
@@ -105,12 +124,16 @@ const int WebPort = 5100;
 var dealershipApi = builder.AddExecutable("dealership-api", "bun", "../../backend/dealership-api", "run", productionLike ? "serve" : "dev")
     .WithEnvironment("DATABASE_READ_DRIVER", builder.Configuration["DATABASE_READ_DRIVER"] ?? "pg")
     .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
+    .WithEnvironment("TENANT_DATABASE_WEIGHTS", builder.Configuration["TENANT_DATABASE_WEIGHTS"] ?? "{\"northwind\":9,\"city\":1}")
     .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
     .WithEnvironment("EXPORT_LINK_KEY", exportLinkKey)
     .WithHttpEndpoint(port: productionLike ? DealershipApiPort : null, env: "PORT", isProxied: !productionLike)
     .WithHttpHealthCheck("/v1/system/health")
     .WithOtlpExporter()
     .WithReference(dealershipDb)
+    .WithReference(northwindDb)
+    .WithReference(cityDb)
+    .WaitForCompletion(tenantDatabases)
     .WithReference(rabbitmq)
     .WithReference(identityApi)
     .WithReference(documentApi)
@@ -129,12 +152,15 @@ var dealershipApiReplicas = Enumerable.Range(2, instances - 1)
     .Select(number => builder.AddExecutable($"dealership-api-{number}", "bun", "../../backend/dealership-api", productionLike ? ["run", "start"] : ["run", "dev", "replica"])
         .WithEnvironment("DATABASE_READ_DRIVER", builder.Configuration["DATABASE_READ_DRIVER"] ?? "pg")
         .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
-    .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
-    .WithEnvironment("EXPORT_LINK_KEY", exportLinkKey)
+        .WithEnvironment("TENANT_DATABASE_WEIGHTS", builder.Configuration["TENANT_DATABASE_WEIGHTS"] ?? "{\"northwind\":9,\"city\":1}")
+        .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
+        .WithEnvironment("EXPORT_LINK_KEY", exportLinkKey)
         .WithHttpEndpoint(port: productionLike ? DealershipApiPort + number - 1 : null, env: "PORT", isProxied: !productionLike)
         .WithHttpHealthCheck("/v1/system/health")
         .WithOtlpExporter()
         .WithReference(dealershipDb)
+        .WithReference(northwindDb)
+        .WithReference(cityDb)
         .WithReference(rabbitmq)
         .WithReference(identityApi)
         .WithReference(documentApi)
@@ -148,9 +174,12 @@ var dealershipApiReplicas = Enumerable.Range(2, instances - 1)
 builder.AddExecutable("export-worker", "bun", "../../backend/dealership-api", "run", productionLike ? "start:worker" : "worker")
     .WithOtlpExporter()
     .WithEnvironment("TENANT_DATABASE_PROFILES", builder.Configuration["TENANT_DATABASE_PROFILES"] ?? "{}")
+    .WithEnvironment("TENANT_DATABASE_WEIGHTS", builder.Configuration["TENANT_DATABASE_WEIGHTS"] ?? "{\"northwind\":9,\"city\":1}")
     .WithEnvironment("TENANT_CATALOG_KEY", tenantCatalogKey)
     .WithReference(identityApi)
     .WithReference(dealershipDb)
+    .WithReference(northwindDb)
+    .WithReference(cityDb)
     .WaitFor(dealershipApi);
 
 // The single entry point for the web app: /api/<service>/... is routed to that service with the prefix removed.

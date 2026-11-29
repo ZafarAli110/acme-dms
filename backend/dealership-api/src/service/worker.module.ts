@@ -9,6 +9,6 @@ import { loggerOptions } from "./logging/logger-options";
  * No HTTP, no controllers, no handlers: the API queues exports, this process runs them.
  */
 @Module({
-  imports: [SettingsModule, LoggerModule.forRoot(loggerOptions), ExportWorkerModule],
+  imports: [SettingsModule.forWorker(), LoggerModule.forRoot(loggerOptions), ExportWorkerModule],
 })
 export class WorkerModule {}

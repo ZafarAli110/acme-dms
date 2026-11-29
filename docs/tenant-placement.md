@@ -1,8 +1,8 @@
-# Tenant placement
+# Dedicated dealer databases
 
-A dealer group is a tenant. Locations remain inside that tenant. Shared identity, gateway sessions and document
-services keep their existing ownership and dealer filters. The dealership service can serve shared and dedicated
-databases in the same deployment. The existing Northwind and City dealers remain on `shared`; no data is moved.
+Each dealer company has a separate business database within PostgreSQL. Northwind uses `dealership_northwind`;
+City uses `dealership_city`. Rooftops remain locations inside their company's database. Identity, gateway sessions
+and documents stay in their shared service-owned stores. Dealer/location checks and RLS remain in force.
 
 ## Company-bound login accounts
 
@@ -22,108 +22,74 @@ name only and grants no access. No subdomains, company picker, cross-company swi
 Rolling back the account migration requires resolving any contact-email duplicates before restoring the old global
 email index. Do not delete accounts automatically to make rollback succeed.
 
-## Catalog and trust
+## Provisioning and routing
 
-Identity owns `dealers.database_profile`, `placement_revision` and `placement_state` (`ready`, `moving`, `suspended`).
-The migration backfills all existing dealers to shared, revision 1, ready. New dealers receive the same defaults in
-their creation transaction. A placement change must increment the revision; EF updates use optimistic concurrency.
-Deploy this release to every dealership API, consumer and export worker before assigning a dedicated profile or
-relying on placement fencing. Older binaries ignore the catalog. Existing dealers stay shared during rollout.
+Identity owns the placement catalog: profile, revision and ready/moving/suspended state. New dealers start
+`unassigned` and `moving`, so business requests cannot run until provisioning completes. Dedicated profiles are unique
+per dealer. Sign-in identifies the account's company; clients cannot choose a database or dealer using a header.
 
-`GET /internal/tenant-placements` requires `X-Tenant-Catalog-Key`, matching identity's `TenantCatalog__ServiceKey`.
-A normal bearer token alone cannot access it. It returns only dealer ID, profile ID, revision and state. It has no
-mutation endpoint. Keep the service on the private network and deliver this credential through deployment secrets;
-Aspire creates one per run and gives it only to identity, dealership API replicas and the export worker.
+The `tenant-databases` deployment job runs after identity and before every business API, consumer and export worker.
+Aspire creates the two demo databases and supplies `ConnectionStrings__tenant-northwind` and
+`ConnectionStrings__tenant-city`. The job applies this branch's dealership migrations, binds each store to its dealer,
+and conditionally activates the placement with a revision increment. Every startup reapplies pending schema changes
+and dealer constraints before serving traffic. Repeated startup preserves existing data.
 
-The dealership service uses `TENANT_CATALOG_KEY` and its identity service-discovery address. It coalesces requests and
-caches a validated snapshot for at most five seconds from the fetch start. Cache hits do not call identity. Failed
-refreshes never extend the lease or return expired data. Unknown tenants, inactive placements, unknown profiles,
-malformed catalog responses and absent tenant context fail closed with 503. No business path defaults to shared.
-Tenant/profile/revision are trace attributes; connection strings and service credentials are never catalog fields.
+For a deployment, provision a PostgreSQL database and separate deployment credentials per dealer through infrastructure
+management. Set `TENANT_DATABASE_PROFILES` to a JSON object of profile IDs and secret connection strings, and
+`TENANT_DATABASE_ASSIGNMENTS` to dealer UUID/profile pairs for the deployment job. Give that job identity's database
+connection; runtime business processes receive the catalog service credential instead, never identity's database.
+Do not configure the same profile or physical database for two dealers. Aspire's demo configuration needs no manual setup.
 
-HTTP routing comes from verified `dealer_id`, after authentication and location authorization. A placement guard
-validates every authenticated request before handlers, including cache hits that never open a transaction. Business
-cache keys include the validated profile/revision; a move cannot reuse a value from the previous placement. Background document
-messages establish their tenant from the trusted broker envelope. Tenant-aware jobs retain their source profile;
-a placement pointing elsewhere fails rather than continuing on the wrong database. A request that observes a new
-placement revision fails rather than mixing databases across its units of work. Owner-scoped searches retain the
-same selected database. Idempotency keys and business writes stay in that database's transaction.
+Each database has an immutable `acme_tenant_binding` marker and a `ck_dedicated_dealer` constraint on every
+`dealer_id` table. Owner/background writes also reject a different dealer. Runtime startup verifies bindings, and
+placement validation checks the dealer/profile binding before handlers and caches. Unknown, unassigned, moving,
+suspended, shared or mismatched placements fail closed. There is no shared business fallback.
 
-## Profile configuration and budgets
+The authenticated catalog has a maximum five-second snapshot lease. Failed refreshes do not renew it. Pool checkouts
+revalidate placement after delays; one request never mixes revisions. Background jobs and exports remain pinned to
+their source profile. Cache keys include the placement revision. Catalog responses contain no credentials.
 
-`ConnectionStrings__dealership` defines `shared`. `TENANT_DATABASE_PROFILES` optionally adds named connection strings
-as a JSON object (deployment secrets). Profile IDs match `[a-z][a-z0-9-]{0,63}`; `shared` cannot be overridden. Aspire
-forwards the setting to every dealership API replica and the export worker. Restart all these processes after changing
-profiles or credentials. Duplicate profile references do not create a pool per tenant.
+## Offline upgrade from shared business data
 
-The registry holds at most three active pool sets, regardless of the number of configured profiles. Shared stays
-resident for health checks. Other idle profiles are evicted in least-recently-used order; active transactions, pending
-checkouts, cancellation cleanup and read batches retain leases and cannot be evicted. If every slot is in use, a new
-profile is refused with 503; it retries later rather than exceeding the budget. Shutdown drains the pools.
-Pools connect lazily. Let N be the smaller of configured profiles, three, and floor((DATABASE_MAX_CONNECTIONS + 2) / 4).
-Each active profile gets
-`floor((DATABASE_MAX_CONNECTIONS + 2) / N) - 2` business connections plus one health and one cancellation connection.
-A request spends its existing database wait budget on registry acquisition as well as pool checkout. A late registry
-lease is returned unused, and routing is revalidated after a delayed checkout. Shared health reuses its resident pool
-without waiting for another profile to finish closing. A failed teardown retires that profile until restart rather
-than lending partially closed pools.
+Stop the previous APIs/workers and retain a logical backup before starting the new deployment. In the local Aspire
+Development environment the deployment job performs the approved cutover automatically; elsewhere explicitly set
+`TENANT_ALLOW_LEGACY_CUTOVER=1` for this maintenance step. The job refuses active legacy business connections; Aspire's idle SELECT 1 health connection is allowed. The retained
+source defaults new sessions to read-only; only the offline provisioner opts out while copying.
 
-Configuration fails if any active slot has fewer than two business connections, or if dedicated profiles cannot have a slot beside shared. The sum therefore never exceeds the
-original per-process budget including controls. One profile retains the original 8 read / 4 save / 2 control default.
-More active slots reduce each one's allowance; size and measure the aggregate budget deliberately before deployment.
-Native and pg-split details still use a reserved slice of that profile's reads. Cancellation uses that profile's
-own cancellation pool. Readiness checks only shared/control, rather than depending on every dedicated client.
+For each legacy shared dealer, the job sets moving with a revision check, copies only that dealer's business rows,
+and deliberately copies processed-message inbox IDs to each database to preserve duplicate-delivery protection.
+The destination transaction commits only after per-table counts/content fingerprints agree, including microsecond
+precision and soft-deleted/audit data. Customer-name triggers are disabled during the copy and restored before commit.
+Indexes are rebuilt and the destination vacuumed/analyzed before activation, so incremental copy indexes do not
+leave a larger working set. A failed batch rolls back; a completed copy interrupted before activation is verified
+again before resuming.
+Unknown tables without a migration ownership rule are refused. Source rows are never deleted or overwritten.
 
-Only the shared database receives startup migrations, preserving the existing local convenience. Provision a dedicated
-PostgreSQL 19 database with separate deployment credentials and apply the same dealership migrations explicitly:
-set `DATABASE_URL` securely and run `bun run db:migrate` in `backend/dealership-api`. Apply schema releases to every
-configured database before serving a new application version. Never create a profile pointing to an unmigrated store.
-The runtime retains the existing owner-capable connection model: normal requests switch to the RLS role, while
-reviewed owner searches and background maintenance use the connection's own role. Give each dedicated profile its own
-credentials and database CONNECT permissions. A stricter runtime role needs a separate redesign of those owner paths;
-this routing release does not claim to remove their existing privileges.
+Document references continue to use the shared document service. Existing export rows retain their file paths;
+source workers stay stopped, while destination workers own subsequent processing and cleanup. Keep the export directory
+available across deployment. The former shared profile is excluded from business maintenance and export claiming.
 
-## Workers and files
+The old `dealership` database remains the health/control store and retained rollback source. Switching the catalog
+back is not a rollback: reconcile any writes made after cutover before restoring an older application or snapshot.
+Moving an already-dedicated dealer to another database requires a separate fenced maintenance migration.
 
-Fleet maintenance explicitly visits configured profiles once each, even when many dealers share a profile. Failures
-in one profile are logged and do not prevent visiting others. Export claiming rotates the first visited profile and
-keeps the existing global worker-slot limit and within-database dealer fairness. Only ready catalog tenants assigned
-to that profile can be claimed. Jobs retain their source profile for progress, completion and statement cancellation.
-Idempotency, photo and abandoned-export sweepers also visit every configured database.
+## Connections and tooling
 
-Export output is under `EXPORT_DIR/<profile-id>` to prevent one profile's orphan sweep deleting another's files.
-Stored paths for earlier completed exports remain readable. Downloads sign tenant ID, job ID and expiry together,
-validate the signature before resolving placement, and never scan databases to find a job. Links issued before this
-release must be refreshed from the export list. Their old signature format is rejected.
+The registry keeps shared health resident plus at most two active dealer pool sets. Idle dealer sets may be evicted;
+active transactions, pending checkouts and cancellation cleanup keep their leases. Shared has no business access.
+`DATABASE_MAX_CONNECTIONS` defaults to 17 business connections, five above the former shared-store default across active dealers.
+`TENANT_DATABASE_WEIGHTS` allocates it by expected traffic; Aspire's demo uses Northwind 9, City 1. The largest possible
+active pair never exceeds the business budget, including when different profiles rotate into the registry. With these
+weights Northwind has fourteen business connections (ten reads, four saves), City three (two reads, one save).
 
-## Controlled cutover
+Each dealer pool set also reserves a health and cancellation connection, plus one shared health connection: twenty-two
+connections per API process for the demo, versus the previous fourteen. The extra five business and three control connections are an
+explicit cost of segregated stores. The worker uses one shared business pool per dealer, with capacity for its long
+snapshots and separate progress transactions. Production must size the sum across API
+replicas and workers against PostgreSQL's connection limit. Readiness uses shared health; a bounded rotating check
+monitors dedicated export queues without making one dealer outage fail every company. Separate databases share CPU,
+memory and I/O, so measure throughput and tail latency rather than assuming a gain.
 
-This release installs routing; it does not automatically migrate any tenant or offer live self-service moves.
-Changing a profile is an operational data migration, never an ordinary configuration edit on an active tenant.
-
-1. Provision and migrate the destination; test backup and restore and verify server/credential bindings.
-2. Set the tenant to moving and increment placement_revision using an expected-revision conditional update.
-3. Wait at least five seconds for all catalog leases to expire, then drain requests, detached idempotency finalizers,
-   exports and message work. For a guaranteed write fence, stop the affected API and worker processes or fence their
-   source database credentials. Catalog state alone cannot cancel an already-open transaction.
-4. Copy only this tenant's business rows with constraints, including pending exports, idempotency/inbox state and
-   document references. Validate counts, ownership, audit fields, links, queued jobs and output file availability.
-   Move completed export files into the destination profile directory and update their destination `file_path` values,
-   or expire those jobs and regenerate them after activation. Keep source workers fenced during transfer; their orphan
-   sweeper must not delete files still referenced by the destination.
-   Shared technical inbox state requires a deliberate migration decision; never assume it is tenant-scoped.
-5. Update the profile and revision conditionally while still moving. Validate using deployment tooling, set ready with
-   another revision increment, then resume workers and requests. Keep the old data fenced for a tested rollback.
-
-A suspended tenant similarly stops new work after the maximum catalog lease; immediate revocation requires the
-operational fence above. Do not advertise instantaneous revocation or zero-downtime tenant moves. Separate databases
-on the same PostgreSQL server still share CPU, memory and I/O; placement alone establishes no throughput gain.
-
-## Verification
-
-The real-PostgreSQL tenant-routing suite covers two databases, native read batches, RLS, wrong-database IDs, missing
-and inactive tenants, expired catalog failures, revision changes, source-profile mismatches, cross-profile exports
-and signed download tampering. Identity tests exercise service credentials, transactional placement defaults,
-optimistic revision conflicts and database validation. Existing transaction, cancellation, outbox/document-event,
-idempotency and browser suites remain required. Compare seeded local production runs at unchanged budgets before
-claiming any performance result.
+`bun run seed` uses authenticated APIs. Bulk seed resolves Northwind's dedicated placement; reset rebuilds both demo
+business databases and restores their bindings. Diagnostic `dealership` aliases resolve Northwind; `sql:explain --as tom`
+uses City. `sql:top --db dealership_city` inspects City directly. Runtime operations never scan databases to locate a row.

@@ -20,6 +20,7 @@ const SWEEP_MS = 60_000;
  */
 @Injectable()
 export class PhotoSweeper implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly _fleet: DatabaseFleet | null;
   private readonly _logger = new Logger(PhotoSweeper.name);
   private readonly _unitOfWorkFactory: IUnitOfWorkFactory;
   private readonly _clock: IClock;
@@ -30,8 +31,9 @@ export class PhotoSweeper implements OnApplicationBootstrap, OnApplicationShutdo
     @Inject(UNIT_OF_WORK_FACTORY) unitOfWorkFactory: IUnitOfWorkFactory,
     @Inject(CLOCK) clock: IClock,
     @Inject(DOCUMENT_MESSAGE_PUBLISHER) publisher: IDocumentMessagePublisher,
-    @Optional() @Inject(DATABASE_FLEET) private readonly _fleet?: DatabaseFleet,
+    @Optional() @Inject(DATABASE_FLEET) fleet: DatabaseFleet | null = null,
   ) {
+    this._fleet = fleet;
     this._unitOfWorkFactory = unitOfWorkFactory;
     this._clock = clock;
     this._publisher = publisher;

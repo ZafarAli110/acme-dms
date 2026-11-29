@@ -106,3 +106,14 @@ export function createDatabasePools(connectionString: string, options: DatabaseP
     cancels: pool(1),
   };
 }
+
+/** A worker has no HTTP reads: one business pool supports snapshots and independent progress transactions. */
+export function createBackgroundDatabasePools(connectionString: string, options: DatabasePoolOptions): DatabasePools {
+  const business = createDatabasePool(connectionString, options);
+  return {
+    lists: business,
+    saves: business,
+    health: createDatabasePool(connectionString, { ...options, maxConnections: 1 }),
+    cancels: createDatabasePool(connectionString, { ...options, maxConnections: 1 }),
+  };
+}

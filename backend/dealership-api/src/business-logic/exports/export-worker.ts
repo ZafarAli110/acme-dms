@@ -73,6 +73,13 @@ interface ExportProgress {
   firstRowAt: Temporal.Instant | null;
 }
 
+interface SweptExports {
+  cancelled: { id: string; attempts: number }[];
+  requeued: { id: string; attempts: number }[];
+  failed: { id: string; attempts: number }[];
+  expired: { file_path: string | null }[];
+}
+
 /**
  * Runs exports: a process of its own (service/worker.ts), never the API. Every EXPORT_POLL_MS it claims waiting jobs
  * from `export_jobs`, up to its free slots, and for each one counts and streams the rows in one snapshot into an
@@ -92,6 +99,7 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
   private readonly _unitOfWorkFactory: IUnitOfWorkFactory;
   private readonly _clock: IClock;
   private readonly _settings: Settings;
+  private readonly _fleet: DatabaseFleet | null;
   private readonly _logger = new Logger(ExportWorker.name);
   /** Names this process in the rows it holds: the host, the process and a random part for a restarted one. */
   private readonly _workerId = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
@@ -105,11 +113,12 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
     @Inject(UNIT_OF_WORK_FACTORY) unitOfWorkFactory: IUnitOfWorkFactory,
     @Inject(CLOCK) clock: IClock,
     @Inject(SETTINGS) settings: Settings,
-    @Optional() @Inject(DATABASE_FLEET) private readonly _fleet?: DatabaseFleet,
+    @Optional() @Inject(DATABASE_FLEET) fleet: DatabaseFleet | null = null,
   ) {
     this._unitOfWorkFactory = unitOfWorkFactory;
     this._clock = clock;
     this._settings = settings;
+    this._fleet = fleet;
   }
 
   public async onApplicationBootstrap(): Promise<void> {
@@ -159,7 +168,9 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
    * (pg_advisory_xact_lock(hashtextextended(dealer_id::text, 0))) taken before counting would serialise claims per dealer.
    */
   public async claimAsync(): Promise<string[]> {
-    if (this._claiming) return [];
+    if (this._claiming) {
+      return [];
+    }
     this._claiming = true;
     try {
       const groups = await visitDatabasesAsync(this._fleet, () => this.claimOnDatabaseAsync());
@@ -182,7 +193,9 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
             .filter((row) => row.state === "ready" && row.profileId === profileId)
             .map((row) => row.dealerId)
         : null;
-      if (ready?.length === 0) return [];
+      if (ready?.length === 0) {
+        return [];
+      }
       const eligible = ready
         ? sql`and dealer_id in (${sql.join(
             ready.map((id) => sql`${id}::uuid`),
@@ -223,7 +236,7 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
       for (const { id, attempts, dealer_id: dealerId } of claimed.rows) {
         // Keyed by the attempt: a job this worker claims again after a sweep runs beside the old attempt, which can
         // then neither overwrite nor remove the new one's entry.
-        const key = `${id}:${attempts}`;
+        const key = `${profileId ?? "local"}:${id}:${attempts}`;
         this._running.set(
           key,
           runForTenantAsync(dealerId, () => this.runAsync(id, attempts)).finally(() => this._running.delete(key)),
@@ -250,57 +263,12 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
     try {
       await mkdir(this.exportDirectory(), { recursive: true });
       const now = this._clock.now();
-      const staleBefore = now.subtract({ seconds: this._settings.exportStaleSeconds });
-      const stale = and(inArray(exportJobs.status, RUNNING_STATUSES), lt(exportJobs.heartbeatAt, staleBefore));
-      await using work = await this._unitOfWorkFactory.beginAsync();
-      const done = { id: exportJobs.id, attempts: exportJobs.attempts };
-
-      const cancelled = await work.db
-        .update(exportJobs)
-        .set({ status: "cancelled", error: "exports.failure.cancelledByUser", finishedAt: now })
-        .where(and(stale, isNotNull(exportJobs.cancelRequestedAt)))
-        .returning(done);
-      const requeued = await work.db
-        .update(exportJobs)
-        .set({
-          status: "queued",
-          rows: 0,
-          totalRows: null,
-          firstRowAt: null,
-          workerId: null,
-          heartbeatAt: null,
-          queuedAt: now,
-        })
-        // Not one the user asked to cancel between the statement above and this one (the sweep's note N1).
-        .where(and(stale, lt(exportJobs.attempts, MAX_ATTEMPTS), isNull(exportJobs.cancelRequestedAt)))
-        .returning(done);
-      const failed = await work.db
-        .update(exportJobs)
-        .set({ status: "failed", error: "exports.failure.stoppedResponding", finishedAt: now })
-        .where(stale)
-        .returning(done);
-      // The path each file had: RETURNING gives the new value (null), so it is read before the update.
-      const expired = await work.db.execute<{ file_path: string | null }>(sql`
-        with old as (
-          select id, file_path from export_jobs
-          where status = 'completed' and expires_at < ${now.toString()}::timestamptz
-          for update
-        )
-        update export_jobs set status = 'expired', file_path = null
-        from old where export_jobs.id = old.id
-        returning old.file_path`);
-      const recordsBefore = now.subtract({ milliseconds: this._settings.exportFileTtlMs * RECORD_TTL_FACTOR });
-      await work.db
-        .delete(exportJobs)
-        .where(
-          and(inArray(exportJobs.status, ["failed", "cancelled", "expired"]), lt(exportJobs.finishedAt, recordsBefore)),
-        );
-      await work.commitAsync();
+      const { cancelled, requeued, failed, expired } = await this.sweepRecordsAsync(now);
 
       for (const job of [...cancelled, ...requeued, ...failed]) {
         await rm(this.partPath(job.id, job.attempts), { force: true });
       }
-      for (const { file_path: filePath } of expired.rows) {
+      for (const { file_path: filePath } of expired) {
         if (filePath !== null) {
           await rm(filePath, { force: true });
         }
@@ -312,6 +280,57 @@ export class ExportWorker implements OnApplicationBootstrap, BeforeApplicationSh
     } catch (error) {
       this._logger.error(`Sweeping exports failed: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+
+  /** Release the maintenance transaction before file cleanup borrows another connection. */
+  private async sweepRecordsAsync(now: Temporal.Instant): Promise<SweptExports> {
+    const staleBefore = now.subtract({ seconds: this._settings.exportStaleSeconds });
+    const stale = and(inArray(exportJobs.status, RUNNING_STATUSES), lt(exportJobs.heartbeatAt, staleBefore));
+    await using work = await this._unitOfWorkFactory.beginAsync();
+    const done = { id: exportJobs.id, attempts: exportJobs.attempts };
+
+    const cancelled = await work.db
+      .update(exportJobs)
+      .set({ status: "cancelled", error: "exports.failure.cancelledByUser", finishedAt: now })
+      .where(and(stale, isNotNull(exportJobs.cancelRequestedAt)))
+      .returning(done);
+    const requeued = await work.db
+      .update(exportJobs)
+      .set({
+        status: "queued",
+        rows: 0,
+        totalRows: null,
+        firstRowAt: null,
+        workerId: null,
+        heartbeatAt: null,
+        queuedAt: now,
+      })
+      // Not one the user asked to cancel between the statement above and this one (the sweep's note N1).
+      .where(and(stale, lt(exportJobs.attempts, MAX_ATTEMPTS), isNull(exportJobs.cancelRequestedAt)))
+      .returning(done);
+    const failed = await work.db
+      .update(exportJobs)
+      .set({ status: "failed", error: "exports.failure.stoppedResponding", finishedAt: now })
+      .where(stale)
+      .returning(done);
+    // The path each file had: RETURNING gives the new value (null), so it is read before the update.
+    const expired = await work.db.execute<{ file_path: string | null }>(sql`
+    with old as (
+      select id, file_path from export_jobs
+      where status = 'completed' and expires_at < ${now.toString()}::timestamptz
+      for update
+    )
+    update export_jobs set status = 'expired', file_path = null
+    from old where export_jobs.id = old.id
+    returning old.file_path`);
+    const recordsBefore = now.subtract({ milliseconds: this._settings.exportFileTtlMs * RECORD_TTL_FACTOR });
+    await work.db
+      .delete(exportJobs)
+      .where(
+        and(inArray(exportJobs.status, ["failed", "cancelled", "expired"]), lt(exportJobs.finishedAt, recordsBefore)),
+      );
+    await work.commitAsync();
+    return { cancelled, requeued, failed, expired: expired.rows };
   }
 
   /**

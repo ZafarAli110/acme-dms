@@ -1,0 +1,916 @@
+{
+  "date": "2026-11-29",
+  "performanceSignOff": "Local comparison completed on recorded battery power with sleep inhibited. Throughput sustained at 800/s; dedicated median p95 is 2.179 ms higher, not identical.",
+  "mode": "Real application, local start:prod --load-test, four API processes, PostgreSQL 19, pg driver, 10% tracing. No builds or tests during reported final measurement windows.",
+  "baselineCommit": "ed01c72",
+  "connectionBudgetsPerApi": {
+    "shared": {
+      "business": 12,
+      "control": 2,
+      "total": 14
+    },
+    "dedicated": {
+      "business": 17,
+      "control": 5,
+      "total": 22,
+      "northwind": {
+        "reads": 10,
+        "saves": 4
+      },
+      "city": {
+        "reads": 2,
+        "saves": 1
+      }
+    }
+  },
+  "indexBytes": {
+    "sharedCustomers": 2783444992,
+    "dedicatedCustomersBefore": 4037328896,
+    "dedicatedCustomersAfter": 2782060544,
+    "sharedParts": 13680640,
+    "dedicatedPartsBefore": 29155328,
+    "dedicatedPartsAfter": 13598720
+  },
+  "notes": [
+    "Power verification after the 22-connection series reported Battery Power at 41%. That series is diagnostic and does not establish mains-powered parity. Earlier runs did not capture continuous power state.",
+    "Controls use isolated physical clones of the same original databases, within the same PostgreSQL data volume. Original shared data is retained read-only.",
+    "Fixed synthetic fixture replay and server export-link key make matched workload fingerprints equal. Credentials, tokens and cookies are excluded.",
+    "The earlier separate-pool trials with a different fingerprint are diagnostic only.",
+    "control-3 overlapped a typecheck; control-3-clean replaces it in valid controls.",
+    "Desktop conditions vary: fresh shared controls also reached 144.507 ms p95. This is local capacity evidence, not a deployment SLO guarantee.",
+    "A later fast-gate rerun was interrupted by confirmed macOS sleep on battery and timed out. Earlier full feature/main/lab gates passed; final verification must be repeated while awake and on AC power.",
+    "The awake series alternated shared/dedicated AppHosts. A replacement dedicated run followed the generator-rate failure. All seven runs, including that failure, are retained. These are local battery-powered measurements, not a mains-powered capacity claim."
+  ],
+  "groups": {
+    "sharedControls": [
+      {
+        "run": "acme-dedicated-control-1",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 10.012,
+        "p95Ms": 41.125,
+        "p99Ms": 168.647,
+        "maximumMs": 491.376,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795945999210,
+        "measuredTo": 1795946029214,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-control-2",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 9.62,
+        "p95Ms": 29.305,
+        "p99Ms": 59.684,
+        "maximumMs": 318.259,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795946070501,
+        "measuredTo": 1795946100502,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-control-3-clean",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 10.395,
+        "p95Ms": 30.667,
+        "p99Ms": 51.363,
+        "maximumMs": 159.897,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795946241426,
+        "measuredTo": 1795946271428,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-recontrol-1",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 10.555,
+        "p95Ms": 144.507,
+        "p99Ms": 339.828,
+        "maximumMs": 1144.178,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795950526695,
+        "measuredTo": 1795950556696,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-recontrol-2",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 10.453,
+        "p95Ms": 32.661,
+        "p99Ms": 82.934,
+        "maximumMs": 364.778,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795950599817,
+        "measuredTo": 1795950629818,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      }
+    ],
+    "dedicatedBeforeIndexRebuild": [
+      {
+        "run": "acme-dedicated-capacity19-1",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 10.069,
+        "p95Ms": 61.238,
+        "p99Ms": 317.331,
+        "maximumMs": 918.086,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795950030049,
+        "measuredTo": 1795950060054,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-capacity19-2",
+        "statuses": {
+          "200": 23994,
+          "busy": 6
+        },
+        "p50Ms": 11.235,
+        "p95Ms": 345.187,
+        "p99Ms": 983.627,
+        "maximumMs": 1800.643,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795950100986,
+        "measuredTo": 1795950131096,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-capacity19-3",
+        "statuses": {
+          "200": 23807,
+          "busy": 193
+        },
+        "p50Ms": 145.359,
+        "p95Ms": 909.013,
+        "p99Ms": 1498.871,
+        "maximumMs": 2183.958,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795950171302,
+        "measuredTo": 1795950201307,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      }
+    ],
+    "dedicatedTrial22": [
+      {
+        "run": "acme-dedicated-final22-1",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 10.269,
+        "p95Ms": 34.91,
+        "p99Ms": 76.557,
+        "maximumMs": 247.269,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795954629673,
+        "measuredTo": 1795954659675,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-final22-2",
+        "statuses": {
+          "200": 23322,
+          "busy": 678
+        },
+        "p50Ms": 659.873,
+        "p95Ms": 1498.86,
+        "p99Ms": 1830.567,
+        "maximumMs": 2218.684,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795954698767,
+        "measuredTo": 1795954728769,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-final22-3",
+        "statuses": {
+          "200": 23937,
+          "busy": 63
+        },
+        "p50Ms": 26.492,
+        "p95Ms": 487.016,
+        "p99Ms": 890.475,
+        "maximumMs": 1763.104,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795954773589,
+        "measuredTo": 1795954803592,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      }
+    ],
+    "dedicatedAfterIndexRebuild": [
+      {
+        "run": "acme-dedicated-indexed-1",
+        "statuses": {
+          "200": 23995,
+          "busy": 5
+        },
+        "p50Ms": 10.364,
+        "p95Ms": 264.931,
+        "p99Ms": 655.258,
+        "maximumMs": 1576.563,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795954325721,
+        "measuredTo": 1795954355726,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-indexed-2",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 10.561,
+        "p95Ms": 39.649,
+        "p99Ms": 86.875,
+        "maximumMs": 333.576,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795954397601,
+        "measuredTo": 1795954427606,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-indexed-3",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 12.67,
+        "p95Ms": 103.715,
+        "p99Ms": 247.872,
+        "maximumMs": 698.169,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795954470379,
+        "measuredTo": 1795954500380,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      }
+    ],
+    "earlierPoolTrials": [
+      {
+        "run": "acme-dedicated-weighted-1",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 9.942,
+        "p95Ms": 38.144,
+        "p99Ms": 98.179,
+        "maximumMs": 465.866,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795946605219,
+        "measuredTo": 1795946635223,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-weighted-2",
+        "statuses": {
+          "200": 23977,
+          "busy": 23
+        },
+        "p50Ms": 18.953,
+        "p95Ms": 443.152,
+        "p99Ms": 860.969,
+        "maximumMs": 1733.984,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795946680811,
+        "measuredTo": 1795946710814,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-weighted-3",
+        "statuses": {
+          "200": 23917,
+          "busy": 83
+        },
+        "p50Ms": 21.745,
+        "p95Ms": 607.415,
+        "p99Ms": 1068.397,
+        "maximumMs": 1736.102,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795946752736,
+        "measuredTo": 1795946782739,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-separate-1",
+        "statuses": {
+          "200": 23979,
+          "busy": 21
+        },
+        "p50Ms": 10.571,
+        "p95Ms": 269.566,
+        "p99Ms": 677.208,
+        "maximumMs": 1638.297,
+        "fingerprint": "1f3e1d208f7b82e822ed6adeb85535ce8a48fc7f3ff8bcf55ee10ed3d11eb0f0",
+        "measuredFrom": 1795944411791,
+        "measuredTo": 1795944441793,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-separate-2",
+        "statuses": {
+          "200": 22658,
+          "busy": 1342
+        },
+        "p50Ms": 2141.861,
+        "p95Ms": 3720.856,
+        "p99Ms": 4234.4,
+        "maximumMs": 5025.568,
+        "fingerprint": "1f3e1d208f7b82e822ed6adeb85535ce8a48fc7f3ff8bcf55ee10ed3d11eb0f0",
+        "measuredFrom": 1795944483628,
+        "measuredTo": 1795944513630,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-separate-3",
+        "statuses": {
+          "200": 23464,
+          "busy": 536
+        },
+        "p50Ms": 271.653,
+        "p95Ms": 1575.807,
+        "p99Ms": 2121.123,
+        "maximumMs": 2381.454,
+        "fingerprint": "1f3e1d208f7b82e822ed6adeb85535ce8a48fc7f3ff8bcf55ee10ed3d11eb0f0",
+        "measuredFrom": 1795944556926,
+        "measuredTo": 1795944586931,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      }
+    ],
+    "excludedOverlappingBuild": [
+      {
+        "run": "acme-dedicated-control-3",
+        "statuses": {
+          "200": 23919,
+          "busy": 81
+        },
+        "p50Ms": 11.732,
+        "p95Ms": 658.318,
+        "p99Ms": 1138.836,
+        "maximumMs": 1875.513,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795946142406,
+        "measuredTo": 1795946172408,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      }
+    ],
+    "unmatchedInitialShared": [
+      {
+        "run": "acme-dedicated-shared-1",
+        "statuses": {
+          "200": 23967,
+          "busy": 33
+        },
+        "p50Ms": 10.963,
+        "p95Ms": 545.659,
+        "p99Ms": 1051.887,
+        "maximumMs": 2226.425,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795942891819,
+        "measuredTo": 1795942921820,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-shared-2",
+        "statuses": {
+          "200": 23942,
+          "busy": 58
+        },
+        "p50Ms": 10.803,
+        "p95Ms": 878.894,
+        "p99Ms": 1344.2,
+        "maximumMs": 2077.535,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795942962483,
+        "measuredTo": 1795942992489,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      },
+      {
+        "run": "acme-dedicated-shared-3",
+        "statuses": {
+          "200": 24000
+        },
+        "p50Ms": 11.545,
+        "p95Ms": 59.18,
+        "p99Ms": 178.437,
+        "maximumMs": 473.893,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "measuredFrom": 1795943030773,
+        "measuredTo": 1795943060777,
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        }
+      }
+    ],
+    "awakeMatchedTrials": [
+      {
+        "statuses": {
+          "200": 24000
+        },
+        "measuredFrom": 1795965065968,
+        "measuredTo": 1795965095968,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        },
+        "kind": "shared",
+        "round": 1,
+        "p50Ms": 8.506,
+        "p95Ms": 19.337,
+        "p99Ms": 30.625,
+        "generatorKeptRate": true,
+        "powerBefore": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t38%; discharging; 1:38 remaining present: true\n",
+        "powerAfter": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t37%; discharging; 1:40 remaining present: true\n"
+      },
+      {
+        "statuses": {
+          "200": 24000
+        },
+        "measuredFrom": 1795965153563,
+        "measuredTo": 1795965183566,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        },
+        "kind": "dedicated",
+        "round": 1,
+        "p50Ms": 8.666,
+        "p95Ms": 22.388,
+        "p99Ms": 50.388,
+        "generatorKeptRate": true,
+        "powerBefore": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t37%; discharging; 1:30 remaining present: true\n",
+        "powerAfter": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t36%; discharging; 1:13 remaining present: true\n"
+      },
+      {
+        "statuses": {
+          "200": 24000
+        },
+        "measuredFrom": 1795965240788,
+        "measuredTo": 1795965270789,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        },
+        "kind": "shared",
+        "round": 2,
+        "p50Ms": 8.553,
+        "p95Ms": 19.272,
+        "p99Ms": 30.669,
+        "generatorKeptRate": true,
+        "powerBefore": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t36%; discharging; 1:13 remaining present: true\n",
+        "powerAfter": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t35%; discharging; 1:02 remaining present: true\n"
+      },
+      {
+        "statuses": {
+          "200": 24000
+        },
+        "measuredFrom": 1795965331988,
+        "measuredTo": 1795965361992,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        },
+        "kind": "dedicated",
+        "round": 2,
+        "p50Ms": 8.776,
+        "p95Ms": 21.398,
+        "p99Ms": 37.374,
+        "generatorKeptRate": true,
+        "powerBefore": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t35%; discharging; 1:02 remaining present: true\n",
+        "powerAfter": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t34%; discharging; 1:02 remaining present: true\n"
+      },
+      {
+        "statuses": {
+          "200": 24000
+        },
+        "measuredFrom": 1795965425338,
+        "measuredTo": 1795965455343,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        },
+        "kind": "shared",
+        "round": 3,
+        "p50Ms": 8.837,
+        "p95Ms": 21.639,
+        "p99Ms": 37.118,
+        "generatorKeptRate": true,
+        "powerBefore": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t34%; discharging; 1:02 remaining present: true\n",
+        "powerAfter": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t34%; discharging; 1:08 remaining present: true\n"
+      },
+      {
+        "statuses": {
+          "200": 23890,
+          "busy": 110
+        },
+        "measuredFrom": 1795965510830,
+        "measuredTo": 1795965540832,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        },
+        "kind": "dedicated",
+        "round": 3,
+        "p50Ms": 13.249,
+        "p95Ms": 1378.672,
+        "p99Ms": 1874.288,
+        "generatorKeptRate": false,
+        "powerBefore": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t34%; discharging; 1:08 remaining present: true\n",
+        "powerAfter": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t33%; discharging; 1:06 remaining present: true\n"
+      },
+      {
+        "statuses": {
+          "200": 24000
+        },
+        "measuredFrom": 1795965662144,
+        "measuredTo": 1795965692147,
+        "fingerprint": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+        "options": {
+          "seed": 1179602,
+          "people": 50,
+          "rate": 800,
+          "seconds": 30,
+          "warmUp": 30,
+          "calm": 0,
+          "timeoutMs": 10000,
+          "writes": 0,
+          "targetRps": null,
+          "targetP95": null,
+          "throughWeb": false
+        },
+        "kind": "dedicated",
+        "round": 4,
+        "p50Ms": 8.739,
+        "p95Ms": 21.516,
+        "p99Ms": 39.127,
+        "generatorKeptRate": true,
+        "powerBefore": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t33%; discharging; 1:12 remaining present: true\n",
+        "powerAfter": "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=21954659)\t32%; discharging; 1:12 remaining present: true\n"
+      }
+    ]
+  },
+  "awakeComparison": {
+    "validRunsPerTopology": 3,
+    "requestsPerValidRun": 24000,
+    "offeredRequestsPerSecond": 800,
+    "failuresInValidRuns": 0,
+    "medianP95Ms": {
+      "shared": 19.337,
+      "dedicated": 21.516
+    },
+    "p95DifferenceMs": 2.179,
+    "excludedCandidateRound": 3,
+    "exclusionReason": "Generator reported falling behind 978 ms and could not maintain the offered rate; 110 busy responses retained in awakeMatchedTrials."
+  }
+}

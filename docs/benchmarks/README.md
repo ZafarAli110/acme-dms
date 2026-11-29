@@ -397,3 +397,34 @@ read-transaction starts dropped about 27% over comparable full runs. The clean o
 36,000 measured requests, zero busy/errors, p95 44.9 ms. Baseline already passed 1000/s and 1200/s: this does not prove
 a new throughput ceiling or attribute the higher verified rate solely to these changes. All overloads and tail
 spikes are recorded, including the unhealthy 1600/s probe. Main/lab application variants remain in place.
+
+## Dedicated dealer database rollout (29 November 2026)
+
+Northwind and City have separate business databases within PostgreSQL 19. Identity, sessions and documents remain
+shared. Cutover verifies each table, rebuilds indexes and vacuums/analyzes before activation. Northwind's customer
+indexes shrank from 4.04 GB after incremental copy to 2.78 GB, matching the shared control's working set.
+
+The completed DMS reserves 17 business and five control connections per API process (22 total, previously 14).
+Northwind has ten reads/four saves; City two reads/one save. Workshop branches retain their existing single-pool
+implementation and budget.
+
+Matched local `start:prod --load-test` runs used four APIs, the pg driver, 10% tracing, the same PostgreSQL volume,
+fixed fixture replay, seed 1179602, 50 people, 30 seconds warm-up and 30 seconds measured at 800 requests/second.
+Both versions ran on battery with idle sleep inhibited; no builds or tests overlapped measurement.
+
+| Run                  | Shared p95 ms | Dedicated p95 ms | Successful requests per version |
+| -------------------- | ------------: | ---------------: | ------------------------------: |
+| 1                    |        19.337 |           22.388 |                          24,000 |
+| 2                    |        19.272 |           21.398 |                          24,000 |
+| 3 / dedicated repeat |        21.639 |           21.516 |                          24,000 |
+| Median               |        19.337 |           21.516 |                                 |
+
+The three rate-compliant runs per version had no failures. Throughput was preserved; dedicated median p95 was
+2.179 ms higher. One intervening dedicated run fell behind its send schedule by 978 ms and returned 110 busy
+responses. It is excluded from the rate-controlled comparison and retained alongside every other trial in the
+[comparison data](dedicated-dealer-databases.json). Earlier unsuccessful pool/index trials and the sleep-interrupted
+verification attempt are also recorded. These figures describe this local test, not mains-powered server capacity.
+
+Functional validation covered the feature, main/workshop and all 13 lab fast gates; real login and company/location
+isolation; concurrent exports from both stores, valid downloads and cross-company 404 responses; and browser checks
+for customer/part flows and original-quality photo viewing.

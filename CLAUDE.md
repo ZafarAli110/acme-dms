@@ -5,7 +5,7 @@ React web app, run together by Aspire. `README.md` explains the business, the de
 
 ## Rules that apply to every change
 
-- **Many dealers, explicit placement.** The identity-owned catalog routes each dealer group to a configured dealership database profile. Existing dealers share the `shared` profile. Identity, sessions and documents remain shared. **Postgres row-level security
+- **Many dealers, explicit placement.** The identity-owned catalog routes each dealer group to a configured dealership database profile. Every dealer has a dedicated business database; new dealers remain unavailable until provisioned. Identity, sessions and documents remain shared. **Postgres row-level security
   filters for you** in dealership-api: a request's queries see only its dealer's rows, and location-scoped data (customers,
   cars, inventory, bins, appointments) only its location's. A handler does not repeat `dealerId` or `locationId` in its
   `where`; it still calls `requireLocation(userContext)` (a request with no location is a 400, not an empty list), and sets `dealerId` and `locationId` on every insert. Deleted rows are

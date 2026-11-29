@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readSettings, requireSetting } from "../settings";
+import { configuredDatabaseProfiles, readSettings, requireSetting } from "../settings";
 
 describe("readSettings", () => {
   it("validates profile references and never repeats secret JSON in configuration errors", () => {
@@ -37,15 +37,17 @@ describe("readSettings", () => {
 
   it("uses the defaults when nothing is set, and null for what only Aspire or a deployment provides", () => {
     expect(readSettings({})).toEqual({
+      databaseWorkload: "api",
       tenantCatalogKey: null,
       tenantDatabaseProfiles: {},
+      tenantDatabaseWeights: {},
       port: 3000,
       databaseReadDriver: "pg",
       logLevel: "info",
       requestTimeoutMs: 30_000,
       serveSwagger: true,
       databaseStatementTimeoutMs: 30_000,
-      databaseMaxConnections: 12,
+      databaseMaxConnections: 17,
       databaseConnectionTimeoutMs: 10_000,
       databaseSaveConnections: 4,
       databaseListWaitMs: 1_500,
@@ -99,5 +101,20 @@ describe("readSettings", () => {
       /ConnectionStrings__dealership is not set: Aspire sets it .* a deployment sets it/,
     );
     expect(requireSetting("Host=db", "ConnectionStrings__dealership")).toBe("Host=db");
+  });
+  it("merges dedicated Aspire references with configured secrets and refuses ambiguous profiles", () => {
+    expect(
+      configuredDatabaseProfiles({
+        "ConnectionStrings__tenant-northwind": "postgres://northwind/db",
+        TENANT_DATABASE_PROFILES: JSON.stringify({ city: "postgres://city/db" }),
+      }),
+    ).toEqual({ northwind: "postgres://northwind/db", city: "postgres://city/db" });
+    expect(() =>
+      configuredDatabaseProfiles({
+        "ConnectionStrings__tenant-northwind": "postgres://first/db",
+        TENANT_DATABASE_PROFILES: JSON.stringify({ northwind: "postgres://second/db" }),
+      }),
+    ).toThrow(/duplicate/);
+    expect(() => configuredDatabaseProfiles({ "ConnectionStrings__tenant-shared": "postgres://shared/db" })).toThrow();
   });
 });

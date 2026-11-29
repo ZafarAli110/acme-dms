@@ -136,7 +136,7 @@ export function watchLoad(postgresUrl: string): LoadWatch {
                count(*)::int as open,
                count(*) filter (where wait_event_type = 'Lock')::int as locks
         from pg_stat_activity
-        where datname = 'dealership' and backend_type = 'client backend' and pid <> pg_backend_pid()`) as {
+        where datname IN ('dealership', 'dealership_northwind', 'dealership_city') and backend_type = 'client backend' and pid <> pg_backend_pid()`) as {
         active: number;
         open: number;
         locks: number;

@@ -1,4 +1,7 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { DATABASE_FLEET, type DatabaseFleet } from "#persistence/tenancy/database-fleet";
+import { runForDatabaseAsync } from "#request-scope/tenant-execution";
+import type { UnitOfWork } from "#persistence/unit-of-work/unit-of-work";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
 import type { IGetHealthQueryHandler } from "#business-logic-abstractions/handlers/system/get-health/get-health.query-handler.interface";
 import type { HealthCheckResponseDto } from "#dto/system/health-check-response.dto";
@@ -28,13 +31,17 @@ export class GetHealthQueryHandler implements IGetHealthQueryHandler {
   private readonly _logger = new Logger(GetHealthQueryHandler.name);
   private readonly _unitOfWorkFactory: IUnitOfWorkFactory;
   private readonly _startedAt: Temporal.Instant;
+  private readonly _fleet: DatabaseFleet | null;
+  private _nextProfile = 0;
 
   public constructor(
     @Inject(UNIT_OF_WORK_FACTORY) unitOfWorkFactory: IUnitOfWorkFactory,
     @Inject(CLOCK) clock: IClock,
+    @Optional() @Inject(DATABASE_FLEET) fleet: DatabaseFleet | null = null,
   ) {
     this._unitOfWorkFactory = unitOfWorkFactory;
     this._startedAt = clock.now();
+    this._fleet = fleet;
   }
 
   public async executeAsync(): Promise<HealthCheckResponseDto> {
@@ -59,24 +66,57 @@ export class GetHealthQueryHandler implements IGetHealthQueryHandler {
     };
   }
 
-  /** How many exports have waited too long, or "unreachable". As the owner: a health check has no dealer to scope to. */
+  /** Shared readiness needs no business schema. Probe a bounded rotating slice of dedicated queues separately. */
   private async checkAsync(): Promise<number | "unreachable"> {
     try {
       await using work = await this._unitOfWorkFactory.beginHealthCheckAsync();
-      const [row] = await work.db
-        .select({ waiting: sql<number>`count(*)::int` })
-        .from(exportJobs)
-        .where(
-          and(
-            eq(exportJobs.status, "queued"),
-            gt(exportJobs.createdAt, this._startedAt),
-            lt(exportJobs.createdAt, sql`now() - make_interval(mins => ${EXPORT_WAIT_MINUTES})`),
-          ),
-        );
-      return row?.waiting ?? 0;
+      if (this._fleet === null) {
+        // Explicit single-store factories retain their existing health/queue check.
+        return await this.waitingInAsync(work);
+      }
+      await work.db.execute(sql`SELECT 1`);
     } catch {
       return "unreachable";
     }
+    let waiting = 0;
+    const profiles = this._fleet.profileIds;
+    for (let index = 0; index < Math.min(2, profiles.length); index++) {
+      const profile = profiles[this._nextProfile++ % profiles.length]!;
+      const check = await withinAsync(
+        runForDatabaseAsync(profile, () => this.waitingInProfileAsync()),
+        500,
+      );
+      if (typeof check === "number") {
+        waiting += check;
+      } else {
+        // A dealer outage must not make the fleet unavailable to every other dealer.
+        this._logger.warn(`Export health unavailable for database profile ${profile}.`);
+      }
+    }
+    return waiting;
+  }
+
+  private async waitingInProfileAsync(): Promise<number | "unreachable"> {
+    try {
+      await using work = await this._unitOfWorkFactory.beginHealthCheckAsync();
+      return await this.waitingInAsync(work);
+    } catch {
+      return "unreachable";
+    }
+  }
+
+  private async waitingInAsync(work: UnitOfWork): Promise<number> {
+    const [row] = await work.db
+      .select({ waiting: sql<number>`count(*)::int` })
+      .from(exportJobs)
+      .where(
+        and(
+          eq(exportJobs.status, "queued"),
+          gt(exportJobs.createdAt, this._startedAt),
+          lt(exportJobs.createdAt, sql`now() - make_interval(mins => ${EXPORT_WAIT_MINUTES})`),
+        ),
+      );
+    return row?.waiting ?? 0;
   }
 }
 
@@ -87,11 +127,11 @@ async function withinAsync<T>(promise: Promise<T>, ms: number): Promise<T | "too
     timer = setTimeout(() => resolve("too slow"), ms);
     timer.unref();
   });
-  try {
-    return await Promise.race([promise, tooSlow]);
-  } finally {
-    if (timer) {
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => {
+    if (timer !== null) {
       clearTimeout(timer);
     }
-  }
+  });
+  return await Promise.race([promise, tooSlow]);
 }
