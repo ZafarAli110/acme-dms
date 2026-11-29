@@ -104,3 +104,5 @@ allocated once per dealer. Dedicated databases are provisioned/migrated explicit
 
 See the tenant configuration and cutover guide on `main`. Branch-specific exercise and query/filter behavior
 is preserved; these changes do not copy final's completed export exercise into an earlier lab.
+
+See [tenant placement validation and benchmark evidence](https://github.com/ZafarAli110/acme-dms/blob/final/docs/evidence/tenant-placement.md). Performance measurements cover final's application workload; this branch keeps its own workshop features and query behavior.
