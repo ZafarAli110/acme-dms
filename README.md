@@ -570,3 +570,5 @@ MIT. See [LICENSE](LICENSE).
 PostgreSQL 19 uses a new data volume; restore older data through a logical dump/restore. Existing PostgreSQL 18 volumes are retained.
 
 This refresh uses the approved one-time seven-day release-age exception; `bunfig.toml` retains the normal seven-day rule for future updates.
+
+See [tenant placement validation and benchmark evidence](https://github.com/ZafarAli110/acme-dms/blob/final/docs/evidence/tenant-placement.md). Performance measurements cover final's application workload; this branch keeps its own workshop features and query behavior.
