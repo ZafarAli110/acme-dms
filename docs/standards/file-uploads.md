@@ -19,7 +19,8 @@ documents later).
 2. **Feature rules live in the feature's handler**: each feature decides its own types, size limit and count limit.
    document-api enforces only its own limits (20 MB, variants only for images).
 3. **The feature decides the variants** (name, max dimension, quality) and sends them with the upload. Part photos use
-   `display` (1200 px, quality 82) and `thumb` (150 px, quality 75).
+   `display` (2560 px, quality 92) and `thumb` (150 px, quality 75). Cards use `display`; list thumbnails use `thumb`.
+   The photo viewer loads the original on demand, with a compatible display preview for unsupported formats.
 4. **Processing is asynchronous.** The upload returns 202 with status `pending`; the feature updates the status when
    `document.processed.v1` or `document.failed.v1` arrives for its `ownerType`.
 5. **Never use the original file name as a storage key** — keep it as metadata only.
