@@ -57,6 +57,16 @@
       "oneDefault": "Choose one default photo.",
       "photoType": "{{name}} is not a JPEG, PNG, WebP, GIF or HEIC image.",
       "photoSize": "{{name}} is larger than {{maxMb}} MB."
-    }
+    },
+    "viewPhoto": "View {{name}}",
+    "closePhoto": "Close image",
+    "fitPhoto": "Fit to window",
+    "actualPhotoSize": "Actual size (100%)",
+    "downloadOriginal": "Download original",
+    "loadingPhoto": "Loading image",
+    "retryPhoto": "Retry",
+    "photoLoadFailed": "Could not load the image. Try again.",
+    "previewUnavailable": "Preview unavailable. Download the original to open it in another app.",
+    "compatiblePreview": "Showing a compatible preview. Download the original for full resolution."
   }
 }

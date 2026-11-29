@@ -1,12 +1,14 @@
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import StarIcon from "@mui/icons-material/Star";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
-import { Box, Chip, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, ButtonBase, Chip, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useObjectUrl } from "../../../core/hooks/useObjectUrl";
 import { DocumentImage } from "../../../components/DocumentImage";
 import type { PartFormValues, PartPhoto } from "../types/part";
+import { PartPhotoViewer } from "./PartPhotoViewer";
 
 const STATUS_COLOUR = { new: "info", pending: "default", ready: "success", failed: "error" } as const;
 
@@ -21,6 +23,7 @@ interface PartPhotoTileProps {
 
 export function PartPhotoTile({ index, saved, disabled, onMakeDefault, onRemove }: PartPhotoTileProps) {
   const { t } = useTranslation("parts");
+  const [viewing, setViewing] = useState(false);
   const { control, formState } = useFormContext<PartFormValues>();
   const photo = useWatch({ control, name: `photos.${index}` });
   const fileError = formState.errors.photos?.[index]?.file?.message;
@@ -39,15 +42,39 @@ export function PartPhotoTile({ index, saved, disabled, onMakeDefault, onRemove 
       }}
       data-testid="photo-tile"
     >
-      <Box
-        sx={{ aspectRatio: "1", flexShrink: 0, mb: 1, overflow: "hidden", borderRadius: 1, bgcolor: "action.hover" }}
+      <ButtonBase
+        type="button"
+        aria-label={t("edit.viewPhoto", { name: photo.fileName })}
+        data-testid="photo-view"
+        onClick={() => setViewing(true)}
+        disabled={!photo.file && !(photo.documentId && status === "ready")}
+        sx={{
+          width: "100%",
+          minHeight: 0,
+          "& > img": { position: "absolute", inset: 0 },
+          aspectRatio: "1",
+          flexShrink: 0,
+          mb: 1,
+          overflow: "hidden",
+          borderRadius: 1,
+          bgcolor: "action.hover",
+          "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main" },
+        }}
       >
         {photo.file ? (
           <NewPhotoPreview file={photo.file} />
         ) : photo.documentId && status === "ready" ? (
-          <DocumentImage documentId={photo.documentId} variant="thumb" size="100%" />
+          <DocumentImage documentId={photo.documentId} variant="display" size="100%" />
         ) : null}
-      </Box>
+      </ButtonBase>
+      {viewing && (
+        <PartPhotoViewer
+          file={photo.file}
+          documentId={photo.documentId}
+          fileName={photo.fileName}
+          onClose={() => setViewing(false)}
+        />
+      )}
       <Typography variant="caption" noWrap title={photo.fileName} sx={{ display: "block" }}>
         {photo.fileName}
       </Typography>
