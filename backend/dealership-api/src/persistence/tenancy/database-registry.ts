@@ -25,32 +25,48 @@ export class DatabaseRegistry implements FactoryRegistry {
   private _sequence = 0;
   private _closed = false;
 
-  public constructor(
-    private readonly _profiles: ReadonlySet<string>,
-    private readonly _slots: number,
-    private readonly _open: (profileId: string) => DatabaseEntry,
-  ) {
-    if (_slots < 1 || (_profiles.size > 1 && _slots < 2))
+  private readonly _profiles: ReadonlySet<string>;
+  private readonly _slots: number;
+  private readonly _open: (profileId: string) => DatabaseEntry;
+
+  public constructor(profiles: ReadonlySet<string>, slots: number, open: (profileId: string) => DatabaseEntry) {
+    this._profiles = profiles;
+    this._slots = slots;
+    this._open = open;
+    if (slots < 1 || (profiles.size > 1 && slots < 2)) {
       throw new Error("Database profiles need at least two registry slots.");
+    }
   }
 
   public async acquireAsync(profileId: string): Promise<FactoryLease> {
-    if (this._closed || !this._profiles.has(profileId)) throw placementUnavailable();
+    if (this._closed || !this._profiles.has(profileId)) {
+      throw placementUnavailable();
+    }
     const existing = this._live.get(profileId);
-    if (existing?.retiring) throw placementUnavailable();
+    if (existing?.retiring) {
+      throw placementUnavailable();
+    }
     // Reusing a live set does not change capacity. In particular, shared health never queues behind an idle
     // dedicated pool's teardown (which may still be waiting for a timed-out connection to return).
-    if (existing) return this.lease(existing);
+    if (existing) {
+      return this.lease(existing);
+    }
     const result = this._queue.then(async () => {
-      if (this._closed || !this._profiles.has(profileId)) throw placementUnavailable();
+      if (this._closed || !this._profiles.has(profileId)) {
+        throw placementUnavailable();
+      }
       let entry = this._live.get(profileId);
-      if (entry?.retiring) throw placementUnavailable();
+      if (entry?.retiring) {
+        throw placementUnavailable();
+      }
       if (!entry) {
         if (this._live.size >= this._slots) {
           const idle = [...this._live.entries()]
             .filter(([id, value]) => id !== "shared" && value.users === 0)
-            .sort((left, right) => left[1].used - right[1].used)[0];
-          if (!idle) throw placementUnavailable();
+            .toSorted((left, right) => left[1].used - right[1].used)[0];
+          if (!idle) {
+            throw placementUnavailable();
+          }
           // Closing completes before opening a replacement: even connections in teardown count against the budget.
           idle[1].retiring = true;
           await idle[1].closeAsync();
