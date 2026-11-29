@@ -1,0 +1,540 @@
+{
+  "baselineCommit": "8d356f1",
+  "optimizedBranch": "feature/performance-800",
+  "optimizedSourceSha256": {
+    "backend/dealership-api/src/business-logic/handlers/customers/get-list/get-customer-list.query-handler.ts": "348d0d569dd1c3922032e162f7687c0af2320813474b7dd3718c792103bfd6dd",
+    "backend/dealership-api/src/business-logic/handlers/parts/get-list/get-part-list.query-handler.ts": "8e10b0a5f06b3961dbeb5f931aba24352336a51b74c73ea4e134dbcbb6bc0cb9",
+    "backend/dealership-api/src/business-logic/handlers/parts/part.queries.ts": "9b131757af11c1605e1fa0750501b53bee898a8933bb05a3315d5815b033a597"
+  },
+  "protocol": {
+    "mode": "local production, four Node API processes, .NET Release, pg driver, quiet logs",
+    "seed": 1179602,
+    "warmupSeconds": 30,
+    "measuredSeconds": 30,
+    "writesPercent": 0,
+    "businessConnectionsPerReplica": 12,
+    "reservedSaveConnectionsWithinBusinessBudget": 4,
+    "controlConnectionsPerReplica": 2,
+    "traceSamplingRatio": 0.1,
+    "dataset": "existing bulk dataset; no reset or reduction",
+    "perUserRateLimit": "unchanged; higher offered rates use more browser sessions",
+    "order": [
+      "baseline-1",
+      "baseline-2",
+      "optimized-1",
+      "optimized-2",
+      "probe-1000",
+      "baseline-3",
+      "baseline-1000",
+      "optimized-3",
+      "optimized-1600",
+      "optimized-1200",
+      "baseline-1200",
+      "optimized-1200-repeat"
+    ],
+    "buildsTestsDuringMeasurement": false
+  },
+  "runs": [
+    {
+      "label": "baseline-1",
+      "variant": "baseline",
+      "offeredRps": 800,
+      "people": 50,
+      "measuredFromUtc": "2026-11-29T07:14:54.925000+00:00",
+      "measuredToUtc": "2026-11-29T07:15:24.930000+00:00",
+      "requests": 24000,
+      "statuses": {
+        "200": 24000
+      },
+      "p50Ms": 9.365,
+      "p95Ms": 223.623,
+      "p99Ms": 915.412,
+      "maxMs": 1531.983,
+      "workloadSha256": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+      "rawTimingSha256": "a3daa3f0b0e5caad82502b32254297c3c90a6262778663cbf559e47046961aa1",
+      "routes": {
+        "customer search": {
+          "requests": 3614,
+          "p50MsRounded": 12,
+          "p95MsRounded": 231
+        },
+        "customers list": {
+          "requests": 7008,
+          "p50MsRounded": 10,
+          "p95MsRounded": 312
+        },
+        "parts list": {
+          "requests": 1220,
+          "p50MsRounded": 11,
+          "p95MsRounded": 460
+        },
+        "parts search": {
+          "requests": 944,
+          "p50MsRounded": 17,
+          "p95MsRounded": 461
+        }
+      }
+    },
+    {
+      "label": "baseline-2",
+      "variant": "baseline",
+      "offeredRps": 800,
+      "people": 50,
+      "measuredFromUtc": "2026-11-29T07:16:22.082000+00:00",
+      "measuredToUtc": "2026-11-29T07:16:52.086000+00:00",
+      "requests": 24000,
+      "statuses": {
+        "200": 24000
+      },
+      "p50Ms": 9.119,
+      "p95Ms": 20.368,
+      "p99Ms": 31.475,
+      "maxMs": 74.684,
+      "workloadSha256": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+      "rawTimingSha256": "479ba656e5ca74d7f0beec74b127032be10811f1716ba534aff6ef65c903bd1d",
+      "routes": {
+        "customers list": {
+          "requests": 7008,
+          "p50MsRounded": 10,
+          "p95MsRounded": 15
+        },
+        "customer search": {
+          "requests": 3614,
+          "p50MsRounded": 11,
+          "p95MsRounded": 30
+        },
+        "parts list": {
+          "requests": 1220,
+          "p50MsRounded": 11,
+          "p95MsRounded": 16
+        },
+        "parts search": {
+          "requests": 944,
+          "p50MsRounded": 17,
+          "p95MsRounded": 35
+        }
+      }
+    },
+    {
+      "label": "optimized-1",
+      "variant": "optimized",
+      "offeredRps": 800,
+      "people": 50,
+      "measuredFromUtc": "2026-11-29T07:23:17.411000+00:00",
+      "measuredToUtc": "2026-11-29T07:23:47.414000+00:00",
+      "requests": 24000,
+      "statuses": {
+        "200": 24000
+      },
+      "p50Ms": 8.635,
+      "p95Ms": 26.982,
+      "p99Ms": 87.144,
+      "maxMs": 354.184,
+      "workloadSha256": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+      "rawTimingSha256": "8203bec434608aaaf317efd0bd27a040501a29f76a3a632256c4f077c2f03a42",
+      "routes": {
+        "customers list": {
+          "requests": 7008,
+          "p50MsRounded": 9,
+          "p95MsRounded": 18
+        },
+        "customer search": {
+          "requests": 3614,
+          "p50MsRounded": 11,
+          "p95MsRounded": 38
+        },
+        "parts list": {
+          "requests": 1220,
+          "p50MsRounded": 10,
+          "p95MsRounded": 25
+        },
+        "parts search": {
+          "requests": 944,
+          "p50MsRounded": 15,
+          "p95MsRounded": 39
+        }
+      }
+    },
+    {
+      "label": "optimized-2",
+      "variant": "optimized",
+      "offeredRps": 800,
+      "people": 50,
+      "measuredFromUtc": "2026-11-29T07:24:43.838000+00:00",
+      "measuredToUtc": "2026-11-29T07:25:13.840000+00:00",
+      "requests": 24000,
+      "statuses": {
+        "200": 24000
+      },
+      "p50Ms": 8.502,
+      "p95Ms": 20.983,
+      "p99Ms": 67.275,
+      "maxMs": 408.225,
+      "workloadSha256": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+      "rawTimingSha256": "1e3e9b1bfb8e6115a5cc843bd66e8677c8c9e194a5f0f8e15be8a99a18e7a1c4",
+      "routes": {
+        "customers list": {
+          "requests": 7008,
+          "p50MsRounded": 8,
+          "p95MsRounded": 13
+        },
+        "customer search": {
+          "requests": 3614,
+          "p50MsRounded": 11,
+          "p95MsRounded": 30
+        },
+        "parts list": {
+          "requests": 1220,
+          "p50MsRounded": 9,
+          "p95MsRounded": 14
+        },
+        "parts search": {
+          "requests": 944,
+          "p50MsRounded": 15,
+          "p95MsRounded": 33
+        }
+      }
+    },
+    {
+      "label": "probe-1000",
+      "variant": "optimized",
+      "offeredRps": 1000,
+      "people": 75,
+      "measuredFromUtc": "2026-11-29T07:26:12.739000+00:00",
+      "measuredToUtc": "2026-11-29T07:26:42.740000+00:00",
+      "requests": 30000,
+      "statuses": {
+        "200": 30000
+      },
+      "p50Ms": 9.738,
+      "p95Ms": 29.49,
+      "p99Ms": 75.751,
+      "maxMs": 417.812,
+      "workloadSha256": "49c0653043e4487463614189b66d6f081ce9b08122f6ef5832a78846e727d132",
+      "rawTimingSha256": "2df94b61993fd4b30719473592a39b76dfcb4b0540ec4a74d0a8659a3dab7a0e",
+      "routes": {
+        "customers list": {
+          "requests": 8844,
+          "p50MsRounded": 10,
+          "p95MsRounded": 19
+        },
+        "customer search": {
+          "requests": 4518,
+          "p50MsRounded": 13,
+          "p95MsRounded": 44
+        },
+        "parts list": {
+          "requests": 1511,
+          "p50MsRounded": 11,
+          "p95MsRounded": 20
+        },
+        "parts search": {
+          "requests": 1159,
+          "p50MsRounded": 18,
+          "p95MsRounded": 46
+        }
+      }
+    },
+    {
+      "label": "baseline-3",
+      "variant": "baseline",
+      "offeredRps": 800,
+      "people": 50,
+      "measuredFromUtc": "2026-11-29T07:28:35.427000+00:00",
+      "measuredToUtc": "2026-11-29T07:29:05.430000+00:00",
+      "requests": 24000,
+      "statuses": {
+        "200": 24000
+      },
+      "p50Ms": 9.297,
+      "p95Ms": 24.379,
+      "p99Ms": 167.869,
+      "maxMs": 639.223,
+      "workloadSha256": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+      "rawTimingSha256": "e42d9cc94c58c26dccb48061e01e1f688e336f729097607b3591d6d7fa2c774c",
+      "routes": {
+        "customer search": {
+          "requests": 3614,
+          "p50MsRounded": 12,
+          "p95MsRounded": 35
+        },
+        "customers list": {
+          "requests": 7008,
+          "p50MsRounded": 10,
+          "p95MsRounded": 16
+        },
+        "parts list": {
+          "requests": 1220,
+          "p50MsRounded": 11,
+          "p95MsRounded": 17
+        },
+        "parts search": {
+          "requests": 944,
+          "p50MsRounded": 17,
+          "p95MsRounded": 40
+        }
+      }
+    },
+    {
+      "label": "baseline-1000",
+      "variant": "baseline",
+      "offeredRps": 1000,
+      "people": 75,
+      "measuredFromUtc": "2026-11-29T07:30:13.956000+00:00",
+      "measuredToUtc": "2026-11-29T07:30:43.958000+00:00",
+      "requests": 30000,
+      "statuses": {
+        "200": 30000
+      },
+      "p50Ms": 10.884,
+      "p95Ms": 31.023,
+      "p99Ms": 58.199,
+      "maxMs": 244.765,
+      "workloadSha256": "49c0653043e4487463614189b66d6f081ce9b08122f6ef5832a78846e727d132",
+      "rawTimingSha256": "fc790cdfa3d75d0ac7e5b63d45ae27dbaf606b4dad0cf28497543183d44e4078",
+      "routes": {
+        "customers list": {
+          "requests": 8844,
+          "p50MsRounded": 12,
+          "p95MsRounded": 23
+        },
+        "customer search": {
+          "requests": 4518,
+          "p50MsRounded": 14,
+          "p95MsRounded": 45
+        },
+        "parts list": {
+          "requests": 1511,
+          "p50MsRounded": 13,
+          "p95MsRounded": 26
+        },
+        "parts search": {
+          "requests": 1159,
+          "p50MsRounded": 21,
+          "p95MsRounded": 48
+        }
+      }
+    },
+    {
+      "label": "optimized-3",
+      "variant": "optimized",
+      "offeredRps": 800,
+      "people": 50,
+      "measuredFromUtc": "2026-11-29T07:33:30.934000+00:00",
+      "measuredToUtc": "2026-11-29T07:34:00.936000+00:00",
+      "requests": 24000,
+      "statuses": {
+        "200": 24000
+      },
+      "p50Ms": 8.696,
+      "p95Ms": 21.775,
+      "p99Ms": 73.104,
+      "maxMs": 397.843,
+      "workloadSha256": "1589ccbe06d7d1e612c16a2cb67aec9bc4f0fc6e053d0913c86eb85abfdc6fad",
+      "rawTimingSha256": "fe330e6bd49dc5b5c015aa20fbd9604309ad87a9b9dfee30181012a7d96081d8",
+      "routes": {
+        "customers list": {
+          "requests": 7008,
+          "p50MsRounded": 9,
+          "p95MsRounded": 14
+        },
+        "customer search": {
+          "requests": 3614,
+          "p50MsRounded": 11,
+          "p95MsRounded": 32
+        },
+        "parts list": {
+          "requests": 1220,
+          "p50MsRounded": 10,
+          "p95MsRounded": 15
+        },
+        "parts search": {
+          "requests": 944,
+          "p50MsRounded": 15,
+          "p95MsRounded": 36
+        }
+      }
+    },
+    {
+      "label": "optimized-1600",
+      "variant": "optimized",
+      "offeredRps": 1600,
+      "people": 120,
+      "measuredFromUtc": "2026-11-29T07:35:08.505000+00:00",
+      "measuredToUtc": "2026-11-29T07:35:38.510000+00:00",
+      "requests": 48000,
+      "statuses": {
+        "200": 47878,
+        "busy": 122
+      },
+      "p50Ms": 3082.141,
+      "p95Ms": 3843.225,
+      "p99Ms": 4251.327,
+      "maxMs": 4727.767,
+      "workloadSha256": "5b1b22fa447925e9c0a1594bde15ca30e8809e8d180b81c74876ede369a30d0f",
+      "rawTimingSha256": "28f694ce594b92253599b145dc3d43b9c6841a0469d465c527e0ebff2ebc86eb",
+      "routes": {
+        "customers list": {
+          "requests": 14232,
+          "p50MsRounded": 3058,
+          "p95MsRounded": 3780
+        },
+        "parts list": {
+          "requests": 2449,
+          "p50MsRounded": 3087,
+          "p95MsRounded": 3794
+        },
+        "customer search": {
+          "requests": 7038,
+          "p50MsRounded": 3359,
+          "p95MsRounded": 4320
+        },
+        "parts search": {
+          "requests": 1901,
+          "p50MsRounded": 3362,
+          "p95MsRounded": 4044
+        }
+      }
+    },
+    {
+      "label": "optimized-1200",
+      "variant": "optimized",
+      "offeredRps": 1200,
+      "people": 90,
+      "measuredFromUtc": "2026-11-29T07:38:03.675000+00:00",
+      "measuredToUtc": "2026-11-29T07:38:33.676000+00:00",
+      "requests": 36000,
+      "statuses": {
+        "200": 35998,
+        "busy": 2
+      },
+      "p50Ms": 12.659,
+      "p95Ms": 233.523,
+      "p99Ms": 524.597,
+      "maxMs": 1576.934,
+      "workloadSha256": "c840aeff734816c78997c08ced04c16f39451bc71647ea4232852d3159b25284",
+      "rawTimingSha256": "eedf58878de3ac44f88f0949d334ca32f5adf6cc553dbf1dc73745ea2bfd43c2",
+      "routes": {
+        "parts search": {
+          "requests": 1400,
+          "p50MsRounded": 25,
+          "p95MsRounded": 251
+        },
+        "customers list": {
+          "requests": 10768,
+          "p50MsRounded": 12,
+          "p95MsRounded": 229
+        },
+        "customer search": {
+          "requests": 5300,
+          "p50MsRounded": 20,
+          "p95MsRounded": 495
+        },
+        "parts list": {
+          "requests": 1807,
+          "p50MsRounded": 14,
+          "p95MsRounded": 218
+        }
+      }
+    },
+    {
+      "label": "baseline-1200",
+      "variant": "baseline",
+      "offeredRps": 1200,
+      "people": 90,
+      "measuredFromUtc": "2026-11-29T07:39:31.921000+00:00",
+      "measuredToUtc": "2026-11-29T07:40:01.926000+00:00",
+      "requests": 36000,
+      "statuses": {
+        "200": 36000
+      },
+      "p50Ms": 16.577,
+      "p95Ms": 208.136,
+      "p99Ms": 369.949,
+      "maxMs": 807.939,
+      "workloadSha256": "c840aeff734816c78997c08ced04c16f39451bc71647ea4232852d3159b25284",
+      "rawTimingSha256": "1220bc2ea022a2de94347b0a588f70cbdda1cb063eb970e6eda4a0fb61aa7eb6",
+      "routes": {
+        "customers list": {
+          "requests": 10768,
+          "p50MsRounded": 18,
+          "p95MsRounded": 237
+        },
+        "customer search": {
+          "requests": 5300,
+          "p50MsRounded": 25,
+          "p95MsRounded": 322
+        },
+        "parts search": {
+          "requests": 1400,
+          "p50MsRounded": 34,
+          "p95MsRounded": 370
+        },
+        "parts list": {
+          "requests": 1807,
+          "p50MsRounded": 20,
+          "p95MsRounded": 253
+        }
+      }
+    },
+    {
+      "label": "optimized-1200-repeat",
+      "variant": "optimized",
+      "offeredRps": 1200,
+      "people": 90,
+      "measuredFromUtc": "2026-11-29T07:42:33.436000+00:00",
+      "measuredToUtc": "2026-11-29T07:43:03.437000+00:00",
+      "requests": 36000,
+      "statuses": {
+        "200": 36000
+      },
+      "p50Ms": 11.787,
+      "p95Ms": 44.862,
+      "p99Ms": 119.567,
+      "maxMs": 429.638,
+      "workloadSha256": "c840aeff734816c78997c08ced04c16f39451bc71647ea4232852d3159b25284",
+      "rawTimingSha256": "43d6de222f5b8e82b961b004c080d20ae43c72086c3acbd4fc33ffbd87a03ae3",
+      "routes": {
+        "customers list": {
+          "requests": 10768,
+          "p50MsRounded": 12,
+          "p95MsRounded": 33
+        },
+        "parts search": {
+          "requests": 1400,
+          "p50MsRounded": 23,
+          "p95MsRounded": 75
+        },
+        "customer search": {
+          "requests": 5300,
+          "p50MsRounded": 18,
+          "p95MsRounded": 78
+        },
+        "parts list": {
+          "requests": 1807,
+          "p50MsRounded": 13,
+          "p95MsRounded": 36
+        }
+      }
+    }
+  ],
+  "aggregate800": {
+    "requestsPerVariant": 72000,
+    "baselineP50Ms": 9.254,
+    "optimizedP50Ms": 8.605,
+    "medianReductionPercent": 7.01
+  },
+  "readTransactionCounters": {
+    "scope": "pg_stat_statements after reset before setup; includes setup, 30s warmup, 30s measurement and background maintenance",
+    "baseline3BeginReadOnly": 81113,
+    "optimized3BeginReadOnly": 59277,
+    "reductionPercent": 26.92
+  },
+  "limitations": [
+    "The baseline already passed 1000/s and 1200/s; higher offered rates are not a demonstrated throughput gain caused by this patch.",
+    "Shared-machine stalls affect p95/p99. No universal tail-latency improvement or throughput ceiling is established.",
+    "The initial 1200/s optimized probe after the 1600/s overload had two busy responses; the clean-restart repeat had none.",
+    "The 1600/s optimized probe had 122 busy responses and p95 3843ms; it is not a healthy operating-rate result.",
+    "The existing workshop feature boundaries, freshness, scoped reads, owner-search separation and connection budgets are preserved."
+  ]
+}

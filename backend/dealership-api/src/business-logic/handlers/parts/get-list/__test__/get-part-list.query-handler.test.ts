@@ -1,5 +1,5 @@
 import { readSettings } from "#settings/settings";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ListQueryDto } from "#dto/paging/list-query.dto";
 import { AT_NORTHSIDE, AT_RIVERSIDE } from "#test-setup/users/test-users";
 import { CENTRAL, NORTHSIDE, RIVERSIDE } from "#test-setup/postgres/seed-kit";
@@ -325,5 +325,33 @@ describe("GetPartListQueryHandler", () => {
       expect(nothing.items).toEqual([]);
       expect(nothing.hasMore).toBe(false);
     });
+  });
+  it("reads the page and its thumbnails in one scoped transaction", async () => {
+    const locationId = "20000000-0000-0000-0000-000000009902";
+    const at = { ...AT_NORTHSIDE, locationId };
+    const { part } = await database.seed.addStockedPartAsync({ locationId, partNumber: "ONE-CHECKOUT" });
+    const thumbnail = await database.seed.addPhotoAsync({ partId: part.id, isDefault: true });
+    const factory = database.unitOfWorkFactory;
+    const begin = vi.spyOn(factory, "beginAsync");
+    try {
+      const handler = database.asRequest(new GetPartListQueryHandler(factory, readSettings({})));
+      const page = await handler.executeAsync(at, { page: 1, pageSize: 25 });
+      expect(page.items).toHaveLength(1);
+      expect(page.items[0]).toMatchObject({ partNumber: "ONE-CHECKOUT", thumbnailDocumentId: thumbnail.documentId });
+      expect(begin).toHaveBeenCalledTimes(1);
+      expect(begin).toHaveBeenCalledWith({ readOnly: true });
+      begin.mockClear();
+      const searched = await handler.executeAsync(at, { page: 1, pageSize: 25, search: "ONE-CHECKOUT" });
+      expect(searched.items[0]).toMatchObject({
+        partNumber: "ONE-CHECKOUT",
+        thumbnailDocumentId: thumbnail.documentId,
+      });
+      // Privileged search still finds IDs separately; rows and thumbnails are reread under the request role.
+      expect(begin).toHaveBeenCalledTimes(2);
+      expect(begin).toHaveBeenNthCalledWith(1, { readOnly: true, asOwner: true });
+      expect(begin).toHaveBeenNthCalledWith(2, { readOnly: true });
+    } finally {
+      begin.mockRestore();
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { readSettings } from "#settings/settings";
 import { BadRequestException } from "@nestjs/common";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AT_NORTHSIDE, userAt } from "#test-setup/users/test-users";
 import { NORTHSIDE, RIVERSIDE } from "#test-setup/postgres/seed-kit";
 import { useTestDatabase } from "#test-setup/postgres/use-test-database";
@@ -104,5 +104,22 @@ describe("GetCustomerListQueryHandler", () => {
     await expect(
       handler.executeAsync(AT_NORTHSIDE, { page: 250_000, pageSize: 25, search: undefined }),
     ).rejects.toThrow(BadRequestException);
+  });
+  it("reads an ordinary page within one scoped transaction instead of borrowing again for its rows", async () => {
+    const locationId = "20000000-0000-0000-0000-000000009901";
+    const at = { ...AT_NORTHSIDE, locationId };
+    await database.seed.addCustomerAsync({ locationId, surname: "One checkout" });
+    await database.seed.addCustomerAsync({ locationId, surname: "Deleted checkout", deleted: true });
+    const factory = database.unitOfWorkFactory;
+    const begin = vi.spyOn(factory, "beginAsync");
+    try {
+      const handler = database.asRequest(new GetCustomerListQueryHandler(factory, readSettings({})));
+      const page = await handler.executeAsync(at, { page: 1, pageSize: 25 });
+      expect(page.items.map((item) => item.surname)).toEqual(["One checkout"]);
+      expect(begin).toHaveBeenCalledTimes(1);
+      expect(begin).toHaveBeenCalledWith({ readOnly: true });
+    } finally {
+      begin.mockRestore();
+    }
   });
 });

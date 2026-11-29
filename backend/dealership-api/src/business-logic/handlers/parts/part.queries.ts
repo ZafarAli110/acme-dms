@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { bins, type Bin } from "#persistence/schema/bins";
 import { partInventories, type PartInventory } from "#persistence/schema/part-inventories";
-import { partPhotos, type PartPhoto } from "#persistence/schema/part-photos";
+import { partPhotos } from "#persistence/schema/part-photos";
 import { parts, type Part } from "#persistence/schema/parts";
 import { notDeleted } from "#persistence/schema/soft-delete/not-deleted";
 import type { Database } from "#persistence/unit-of-work/unit-of-work";
@@ -248,19 +248,19 @@ export function findPhotosAsync(db: ReadDatabase, partId: string) {
 }
 
 /** Each part's thumbnail: its default photo when that is ready, otherwise its first ready photo. */
-export async function findThumbnailsAsync(db: Database, partIds: string[]): Promise<Map<string, PartPhoto>> {
+export async function findThumbnailsAsync(db: Database, partIds: string[]): Promise<Map<string, string>> {
   if (partIds.length === 0) {
     return new Map();
   }
   const photos = await db
-    .select()
+    .select({ partId: partPhotos.partId, documentId: partPhotos.documentId })
     .from(partPhotos)
     .where(and(inArray(partPhotos.partId, partIds), eq(partPhotos.status, "ready")))
     .orderBy(desc(partPhotos.isDefault), asc(partPhotos.createdAt));
-  const thumbnails = new Map<string, PartPhoto>();
+  const thumbnails = new Map<string, string>();
   for (const photo of photos) {
     if (!thumbnails.has(photo.partId)) {
-      thumbnails.set(photo.partId, photo);
+      thumbnails.set(photo.partId, photo.documentId);
     }
   }
   return thumbnails;

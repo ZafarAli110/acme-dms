@@ -51,18 +51,13 @@ export class GetPartListQueryHandler implements IGetPartListQueryHandler {
       // A search pages by number (its best-match order mixes directions and a rank: ACME-129, D4).
       throw new BadRequestException(localized("errors.listCursorInvalid"));
     }
-    const { items, hasMore, next, previous } = query.search
+    const { items, hasMore, next, previous, thumbnails } = query.search
       ? {
           ...(await this.searchAsync(userContext.dealerId, locationId, query, query.search)),
           next: null,
           previous: null,
         }
       : await this.listAsync(query, codec);
-    await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
-    const thumbnails = await findThumbnailsAsync(
-      work.db,
-      items.map(({ part }) => part.id),
-    );
 
     return {
       items: items.map(({ part, inventory, bin }) => ({
@@ -70,7 +65,7 @@ export class GetPartListQueryHandler implements IGetPartListQueryHandler {
         partNumber: part.partNumber,
         description: part.description,
         unitPriceCents: part.unitPriceCents,
-        thumbnailDocumentId: thumbnails.get(part.id)?.documentId ?? null,
+        thumbnailDocumentId: thumbnails.get(part.id) ?? null,
         inventory: toPartInventoryDto(inventory, bin),
         stockValueCents: timesCents(part.unitPriceCents, inventory.quantityOnHand),
       })),
@@ -86,13 +81,26 @@ export class GetPartListQueryHandler implements IGetPartListQueryHandler {
   private async listAsync(
     query: ListQueryDto,
     codec: CursorCodec,
-  ): Promise<{ items: ListedPart[]; hasMore: boolean; next: KeyedRow | null; previous: KeyedRow | null }> {
+  ): Promise<{
+    items: ListedPart[];
+    hasMore: boolean;
+    next: KeyedRow | null;
+    previous: KeyedRow | null;
+    thumbnails: Map<string, string>;
+  }> {
     const move = keysetMoveOf(query);
     const cursor = move && !("last" in move) ? codec.decode("after" in move ? move.after : move.before) : null;
     await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
     // Awaited here: returned unawaited, the unit of work would close before it ran.
     const found = await findStockedPartsAsync(work.db, query, move, cursor);
-    return { ...found, hasMore: found.next !== null };
+    return {
+      ...found,
+      hasMore: found.next !== null,
+      thumbnails: await findThumbnailsAsync(
+        work.db,
+        found.items.map(({ part }) => part.id),
+      ),
+    };
   }
 
   private async searchAsync(
@@ -100,10 +108,18 @@ export class GetPartListQueryHandler implements IGetPartListQueryHandler {
     locationId: string,
     query: ListQueryDto,
     search: string,
-  ): Promise<{ items: ListedPart[]; hasMore: boolean }> {
+  ): Promise<{ items: ListedPart[]; hasMore: boolean; thumbnails: Map<string, string> }> {
     const found = await this.findMatchingAsync(dealerId, locationId, query, search);
     await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
-    return { items: await findStockedPartsByIdsAsync(work.db, found.ids), hasMore: found.hasMore };
+    const items = await findStockedPartsByIdsAsync(work.db, found.ids);
+    return {
+      items,
+      hasMore: found.hasMore,
+      thumbnails: await findThumbnailsAsync(
+        work.db,
+        items.map(({ part }) => part.id),
+      ),
+    };
   }
 
   private async findMatchingAsync(

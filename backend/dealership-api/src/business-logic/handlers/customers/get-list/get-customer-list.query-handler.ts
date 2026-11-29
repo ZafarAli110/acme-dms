@@ -38,7 +38,7 @@ import {
 import { escapeLike } from "../../../list-query/like-pattern";
 import { MAX_LIST_DEPTH, pageOffset } from "../../../list-query/page-offset";
 import { requireLocation } from "../../../user-context/require-location";
-import { CUSTOMER_LIST_ITEM_COLUMNS, toCustomerListItemDto } from "../customer.mapper";
+import { CUSTOMER_LIST_ITEM_COLUMNS, type CustomerListItemRow, toCustomerListItemDto } from "../customer.mapper";
 import {
   bestFirstWord,
   exactNamesFirst,
@@ -129,12 +129,8 @@ export class GetCustomerListQueryHandler implements IGetCustomerListQueryHandler
 
     // The rows are always read as the request: row-level security decides what comes back, whatever found the ids.
     // Put back in the ids' order: the exact ones in the list's order, then the close ones closest first.
-    await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
     const all = [...ids, ...closeIds];
-    const rows =
-      all.length === 0
-        ? []
-        : await work.db.select(CUSTOMER_LIST_ITEM_COLUMNS).from(customers).where(inArray(customers.id, all));
+    const rows = found.itemRows ?? (await this.readItemsAsync(all));
     const position = new Map(all.map((id, index) => [id, index]));
     const close = new Set(closeIds);
     const items = rows
@@ -204,8 +200,21 @@ export class GetCustomerListQueryHandler implements IGetCustomerListQueryHandler
 
   private async findListedAsync(where: SQL | undefined, asked: AskedPage): Promise<FoundPage> {
     await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
-    // Awaited here: returned unawaited, the unit of work would close (and drop the request's scope) before it ran.
-    return await findPageAsync(work.db, where, asked);
+    const found = await findPageAsync(work.db, where, asked);
+    const ids = found.rows.map((row) => row.id);
+    // Keep the bounded index-first page, then read its rows on the same scoped connection. No second checkout or
+    // transaction is needed for an ordinary list. Owner-scoped searches still reread rows under the request role.
+    const itemRows =
+      ids.length === 0
+        ? []
+        : await work.db.select(CUSTOMER_LIST_ITEM_COLUMNS).from(customers).where(inArray(customers.id, ids));
+    return { ...found, itemRows };
+  }
+
+  private async readItemsAsync(ids: string[]): Promise<CustomerListItemRow[]> {
+    if (ids.length === 0) return [];
+    await using work = await this._unitOfWorkFactory.beginAsync({ readOnly: true });
+    return await work.db.select(CUSTOMER_LIST_ITEM_COLUMNS).from(customers).where(inArray(customers.id, ids));
   }
 
   /**
@@ -246,6 +255,8 @@ interface AskedPage {
 
 /** A page's rows (ids and sort keys), the rows its next and previous cursors start from, and a search's path. */
 interface FoundPage {
+  /** Present only when rows have already been read under the request role, never for owner-found IDs. */
+  itemRows?: CustomerListItemRow[];
   rows: KeyedRow[];
   next: KeyedRow | null;
   previous: KeyedRow | null;

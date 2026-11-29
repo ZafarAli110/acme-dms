@@ -5,13 +5,13 @@ number here was measured unless it says **projected**.
 
 ## Target and where we are
 
-|                                            | Requests a second                | p95          | Status                                 |
-| ------------------------------------------ | -------------------------------- | ------------ | -------------------------------------- |
-| ACME-117's busy morning                    | 3,300                            | about 300 ms | the ticket's figure                    |
-| **Target**                                 | **20,000 to 100,000**            | under 300 ms | set by Zafar Ali, 9 Nov 2026           |
-| **Measured now**, one laptop               | **800**, every request answered  | 42 to 82 ms  | the laptop's ceiling, not the system's |
-| Measured now, one laptop                   | 1,000, 29,998 of 30,000 answered | 1.9 s        | past the laptop's ceiling              |
-| **Projected**, one 16-core database server | about 3,300 to 4,000             | under 300 ms | from CPU per request; not yet run      |
+|                                            | Requests a second                | p95          | Status                                   |
+| ------------------------------------------ | -------------------------------- | ------------ | ---------------------------------------- |
+| ACME-117's busy morning                    | 3,300                            | about 300 ms | the ticket's figure                      |
+| **Target**                                 | **20,000 to 100,000**            | under 300 ms | set by Zafar Ali, 9 Nov 2026             |
+| Earlier reference (9 Nov), one laptop      | **800**, every request answered  | 42 to 82 ms  | historical reference; current runs below |
+| Earlier reference (9 Nov), one laptop      | 1,000, 29,998 of 30,000 answered | 1.9 s        | past the laptop's ceiling                |
+| **Projected**, one 16-core database server | about 3,300 to 4,000             | under 300 ms | from CPU per request; not yet run        |
 
 The laptop runs everything at once (Postgres, four API copies, the gateway, Aspire and the load test itself) on four
 performance and six efficiency cores, so it stops near 1,000 a second whatever the code does. Proving 3,300 a second, and
@@ -388,3 +388,12 @@ driver capacity are outside this comparison; two-database behavior is covered by
 ### Repeated comparison after company-login changes
 
 [Paired evidence](tenant-placement-paired.json): three concurrent pairs at 300 requests/s per arm had candidate p95 deltas of -0.6%, -0.4% and +1.9%. All 162,000 requests returned, with zero failures and 43 busy responses in the shared final-round spike. Standalone 600 requests/s runs completed all 18,000 requests each, zero busy/errors: baseline p95 29.3 ms, candidate 27.6 ms. The JSON includes the completed overload attempts and operating limits; there is no demonstrated latency regression, speedup or universal p95 guarantee.
+
+## Lower-cost list reads (29 Nov 2026)
+
+[Complete results](performance-800-comparison.json), [implementation and verification](../evidence/performance-800.md).
+Three matched 800/s runs per build completed every request successfully. Pooled median latency improved about 7%;
+read-transaction starts dropped about 27% over comparable full runs. The clean optimized 1200/s repeat completed all
+36,000 measured requests, zero busy/errors, p95 44.9 ms. Baseline already passed 1000/s and 1200/s: this does not prove
+a new throughput ceiling or attribute the higher verified rate solely to these changes. All overloads and tail
+spikes are recorded, including the unhealthy 1600/s probe. Main/lab application variants remain in place.
