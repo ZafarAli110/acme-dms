@@ -13,7 +13,7 @@ reads another's tables. These rules apply to every table in all four.
   `OnModelCreating`. When something must carry the new id in the same transaction (an outbox message), save, then
   write it, then commit (`IUnitOfWork.ExecuteInTransactionAsync`).
 - Every business row has `dealer_id`, and location-owned rows also have `location_id` (`standards/multi-tenancy.md`).
-  Many dealers share the dealership database.
+  Each dealer has a dedicated business database; explicit dealer and location predicates remain.
 - A moment is `timestamptz` (UTC); a calendar day with no time is `date` (`standards/coding-standards.md`, "Time").
 - Money is `numeric(12,2)`, never a float.
 
